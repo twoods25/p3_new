@@ -1,0 +1,80 @@
+*.env*
+.git
+.env*
+*node_modules*/
+*__pycache__*/
+*dist*/
+*.vite*/
+*backups*/
+ros2/ws/build/
+ros2/ws/install/
+ros2/ws/log/
+
+
+
+
+
+###                                 ----EXTRA EXCLUDES----                                ###
+# --- Git & Versionsstyring ---
+.git
+.gitignore
+.gitattributes
+.github
+
+# --- Docker-filer selv ---
+Dockerfile*
+docker-compose*
+.dockerignore
+
+# --- Dokumentation ---
+README.md
+LICENSE
+docs/
+*.md
+
+# --- ROS / ROS2 Lokale Builds ---
+build/
+install/
+log/
+devel/
+*.bag
+*.db3
+*.mcap
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+
+# --- C / C++ Lokale Builds ---
+CMakeFiles/
+CMakeCache.txt
+*.o
+*.so
+*.a
+
+# --- Miljøvariabler & Hemmeligheder (Vigtigt for sikkerhed!) ---
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# --- Editor & OS-skrammel ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# --- Tunge Data & Logs ---
+*.log
+*.tmp
+*.zip
+*.tar.gz
+data/
+datasets/

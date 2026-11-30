@@ -1,0 +1,90 @@
+*.env*
+.git
+.env*
+*node_modules*/
+*__pycache__*/
+*dist*/
+*.vite*/
+*backups*/
+ros2/ws/build/
+ros2/ws/install/
+ros2/ws/log/
+
+
+###                                 ----EXTRA EXCLUDES----                                ###
+# --- ROS / ROS2 Build & Logs ---
+build/
+install/
+log/
+devel/
+.catkin_tools/
+*.bag
+*.db3
+*.mcap
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- C / C++ ---
+*.o
+*.obj
+*.exe
+*.out
+*.app
+*.a
+*.lib
+*.dll
+*.dylib
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+
+# --- Miljøvariabler & Hemmeligheder ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# --- Editor & IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+
+# --- Operativsystemer (Windows, Mac, Linux) ---
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*.lnk
+.Trash-*
+
+# --- Data, Logs & Midlertidige filer ---
+*.log
+*.tmp
+*.temp
+*.bak
+*.zip
+*.tar.gz
+data/
+datasets/
+bags/

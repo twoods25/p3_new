@@ -1,0 +1,56 @@
+# Remove `profiles: ["ros"]` if you want this service to start automatically on `docker compose up`.
+# Profiles keep unfinished or unneeded services turned off during everyday debugging so builds and startups stay fast.
+
+x-ros-common: &ros-common
+  ipc: host                   # Shares host /dev/shm across containers for fast data transfer
+  shm_size: '512mb'           # Prevents crashes when sending large Feed() messages
+  environment:
+    - ROS_DOMAIN_ID=42
+    - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+    - FASTDDS_DEFAULT_PROFILES_FILE=/etc/fastdds_shm.xml
+  volumes:
+    - ./fastdds_shm.xml:/etc/fastdds_shm.xml:ro
+
+services:
+  ros2:
+    <<: *ros-common
+    profiles: ["ros"]
+    container_name: ros2
+    build:
+      context: .   #Since the context is "." it runs and build with the compose of the .yaml file. set to e.g.  "context: ./containers/db"
+      dockerfile: containers/backend/Dockerfile
+
+  db:
+    <<: *ros-common
+    profiles: ["database"]
+    container_name: db
+    build:
+      context: ./containers/db
+      dockerfile: Dockerfile
+
+  gui:
+    <<: *ros-common
+    profiles: ["frontend"]
+    container_name: gui
+    build:
+      context: ./containers/frontend
+      dockerfile: Dockerfile
+  
+  #For testing, just added two profiles of ros
+  ros2_pub:
+    <<: *ros-common
+    profiles: ["ros"]
+    container_name: ros2_pub
+    build:
+      context: .
+      dockerfile: containers/backend/Dockerfile
+    command: ["sleep", "infinity"]
+
+  ros2_sub:
+    <<: *ros-common
+    profiles: ["ros"]
+    container_name: ros2_sub
+    build:
+      context: .
+      dockerfile: containers/backend/Dockerfile
+    command: ["sleep", "infinity"]

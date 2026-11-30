@@ -1,0 +1,21 @@
+# Build and start containers using Docker Compose:
+docker compose up -d --build
+
+# or this for build
+docker compose --profile ros build         
+
+# And this for start
+docker compose --profile ros up
+
+# Start a specific service using a profile (optional):                       (USE THIS ONE, start a specific container "--profile ros, database, frontend, see .yaml", and then it shuts it down when the terminal end)
+docker compose --profile ros up ros2
+
+
+# Run a standalone container from a built image (useful for quick, isolated tests):             (--rm removes container after) (-it opens interative terminal)
+docker run -it --rm <nameofimage>:latest
+
+# Alternatively use && rmi (removes image aswell) (Optional):
+docker run -it --rm <nameofimage>:latest && docker rmi <nameofimage>:latest
+    
+## Docker remove ALL IMAGES and ps
+docker compose --profile "*" down --rmi local
