@@ -4,3 +4,6 @@ ultralytics
 tensorrt-cu12
 onnx
 onnxslim
+av>=13.0.0
+lxml>=5.0.0
+    

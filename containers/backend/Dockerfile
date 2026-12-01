@@ -26,6 +26,7 @@ RUN pip install --ignore-installed typing_extensions \
 FROM deps AS app
 # The ROS 2 package with the nodes, built with colcon like any ROS package.  replace "containers/ros2" with the path to the container, and make it source for the image
 COPY containers/backend /app/ws/src/code_example
+COPY containers/drone_interfaces /app/ws/src/drone_interfaces
 
 # This sources the base ROS 2 environment; ${ROS_DISTRO} is defined by FROM ros:lyrical-ros-base
 RUN . /opt/ros/${ROS_DISTRO}/setup.sh && cd /app/ws \
