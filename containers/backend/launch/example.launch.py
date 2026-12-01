@@ -5,7 +5,7 @@ def generate_launch_description():
     return LaunchDescription([
         Node(
             package='code_example',
-            executable='my_publisher',
+            executable='feed_node',
             name='publisher',
             output='screen'
         ),

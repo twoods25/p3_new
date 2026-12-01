@@ -35,22 +35,3 @@ services:
     build:
       context: ./containers/frontend
       dockerfile: Dockerfile
-  
-  #For testing, just added two profiles of ros
-  ros2_pub:
-    <<: *ros-common
-    profiles: ["ros"]
-    container_name: ros2_pub
-    build:
-      context: .
-      dockerfile: containers/backend/Dockerfile
-    command: ["sleep", "infinity"]
-
-  ros2_sub:
-    <<: *ros-common
-    profiles: ["ros"]
-    container_name: ros2_sub
-    build:
-      context: .
-      dockerfile: containers/backend/Dockerfile
-    command: ["sleep", "infinity"]

@@ -21,8 +21,9 @@ setup(
     license='MIT',
     entry_points={
         'console_scripts': [
-            'my_publisher = code_example.feed_class:main',
+            'feed_node = code_example.feed_node:main',
             'my_subscriber = code_example.my_subscriber:main',
+            'lock_node = code_example.lock_node:main',
         ],
     },
 )
