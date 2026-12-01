@@ -9,7 +9,7 @@ Publishes
 """
 
 import json
-
+import os
 import numpy as np
 import rclpy
 from rclpy.node import Node
@@ -17,17 +17,20 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
 from ultralytics import YOLO
+from pathlib import Path
 
 from code_example.credentials import MODEL, DEFAULT_CONFIDENCE
 
-IMGSZ = 640    # run002 drone model was trained at 1280: set 1280 for it
+IMGSZ = int(os.environ.get('ENGINE_IMGSZ', '1280'))    # run002 drone model was trained at 1280: set 1280 for it
 HALF = False   # True: 74 vs 123 ms per frame at 1280
 
 
 class DetectorNode(Node):
     def __init__(self):
         super().__init__('detector_node')
-        self.model = YOLO(MODEL)
+        pt = Path(MODEL)
+        engine = pt.with_name(f'{pt.stem}_fp16_{IMGSZ}.engine')
+        self.model = YOLO(str(engine), task='detect') if engine.exists() else YOLO(MODEL)
         self.det_id = 0
         qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
         self.create_subscription(Image, 'camera/image_raw', self.on_image, qos)

@@ -19,6 +19,22 @@ services:
     build:
       context: .   #Since the context is "." it runs and build with the compose of the .yaml file. set to e.g.  "context: ./containers/db"
       dockerfile: containers/backend/Dockerfile
+    environment:
+      - ROS_DOMAIN_ID=42
+      - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+      - FASTDDS_DEFAULT_PROFILES_FILE=/etc/fastdds_shm.xml
+      - BUILD_ENGINE=1
+      - ENGINE_IMGSZ=1280
+      - HOME=/tmp
+    volumes:
+      - ./fastdds_shm.xml:/etc/fastdds_shm.xml:ro
+      - ./models:/app/models
+    user: "${UID}:${GID}"
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+  
 
   db:
     <<: *ros-common

@@ -12,9 +12,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         python3-pip libgl1 libglib2.0-0 ros-lyrical-rmw-cyclonedds-cpp \
     && rm -rf /var/lib/apt/lists/*
     
-# CPU wheels by default. For an NVIDIA GPU build with:
-#   docker compose build --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cu128
-ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
+# GPU wheels by default. For CPU-only build with:
+#   docker compose build --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cpu
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cu128
 RUN pip install torch torchvision --index-url ${TORCH_INDEX}
 COPY requirements.txt /app/requirements.txt
 # --ignore-installed for typing_extensions: Ubuntu installed it with apt, and pip
@@ -31,6 +31,7 @@ COPY containers/backend /app/ws/src/code_example
 RUN . /opt/ros/${ROS_DISTRO}/setup.sh && cd /app/ws \
     && colcon build --event-handlers console_direct- \
     && rm -rf build log
+COPY scripts /app/scripts
 COPY entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh
 WORKDIR /app

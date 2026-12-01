@@ -16,5 +16,5 @@ STEP = 10  # degrees to move per command
 SPEED = 50 # Speed of movement, 1-100
 
 #Yolo model path and confidence threshold - test model using hands detection.
-MODEL = "/app/models/handsModel.pt"
+MODEL = "/app/models/uav_types_yolo26m_run002.pt"
 DEFAULT_CONFIDENCE = 0.8
