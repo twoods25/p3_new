@@ -9,7 +9,7 @@ class FeedPublisher(Node):
         # Give each publisher a unique variable name
         self.img_pub = self.create_publisher(Int32, '/feed', 1)
         # set to 0 from 1.0, because I want the fastest speed of the feed
-        self.timer = self.create_timer(0.033, self.feed) #0.033 may be the lowest timer
+        #self.timer = self.create_timer(0.033, self.feed) #0.033 may be the lowest timer
         #url to get feed
         self.url = (f"rtsp://{user}:{password}@{ip}/axis-media/media.amp"
                     f"?videocodec=h264&resolution={resolution}")
