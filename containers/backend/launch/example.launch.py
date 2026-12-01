@@ -14,5 +14,15 @@ def generate_launch_description():
             executable='my_subscriber',
             name='subscriber',
             output='screen'
-        )
+        ),
+        Node(
+            package='code_example', 
+            executable='detector_node', 
+            name='detector_node', 
+            output='screen'),
+        
+        Node(package='code_example', 
+             executable='lock_node', 
+             name='lock_node', 
+             output='screen'),  
     ])

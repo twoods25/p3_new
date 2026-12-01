@@ -24,6 +24,7 @@ setup(
             'feed_node = code_example.feed_node:main',
             'my_subscriber = code_example.my_subscriber:main',
             'lock_node = code_example.lock_node:main',
+            'detector_node = code_example.detector_node:main'
         ],
     },
 )
