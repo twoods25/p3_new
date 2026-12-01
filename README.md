@@ -25,3 +25,9 @@ tree /f /a
 
 # CD  
 cd C:\Users\tobia\Documents\GitHub\docker-ros2
+
+# OPen bash to container replace "ros2" with container name
+docker exec -it ros2 bash
+
+# Or open a bash going through the entrypoint.sh (THIS IS THE MOST COMMONLY USED)
+docker exec -it ros2 /app/entrypoint.sh bash
