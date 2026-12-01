@@ -23,6 +23,7 @@ setup(
         'console_scripts': [
             'my_publisher = code_example.feed_class:main',
             'my_subscriber = code_example.my_subscriber:main',
+            'lock_node = code_example.lock_node:main',
         ],
     },
 )

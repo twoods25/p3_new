@@ -1,0 +1,71 @@
+"""detector_node: YOLO tracking on the newest frame. Replaces DetectionModel (yoloClass.py).
+
+Subscribes
+  camera/image_raw  (sensor_msgs/Image)  depth 1: while YOLO runs, newer frames replace older ones
+Publishes
+  detector/tracks   (std_msgs/String)    JSON {det_id, stamp, tracks:[{id, cls, conf, width, box}]}
+                                         stamp = header.stamp of the frame YOLO ran on,
+                                         tracks sorted by confidence, highest first
+"""
+
+import json
+
+import numpy as np
+import rclpy
+from rclpy.node import Node
+from rclpy.qos import QoSProfile, ReliabilityPolicy
+from sensor_msgs.msg import Image
+from std_msgs.msg import String
+from ultralytics import YOLO
+
+from code_example.credentials import MODEL, DEFAULT_CONFIDENCE
+
+IMGSZ = 640    # run002 drone model was trained at 1280: set 1280 for it
+HALF = False   # True: 74 vs 123 ms per frame at 1280
+
+
+class DetectorNode(Node):
+    def __init__(self):
+        super().__init__('detector_node')
+        self.model = YOLO(MODEL)
+        self.det_id = 0
+        qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
+        self.create_subscription(Image, 'camera/image_raw', self.on_image, qos)
+        self.pub = self.create_publisher(String, 'detector/tracks', 5)
+        self.get_logger().info(f'detector ready: {MODEL}')
+
+    def on_image(self, msg):
+        frame = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3)
+        result = self.model.track(frame, persist=True, conf=DEFAULT_CONFIDENCE,
+                                  imgsz=IMGSZ, half=HALF, verbose=False)[0]
+        self.det_id += 1
+        out = {'det_id': self.det_id,
+               'stamp': msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9,
+               'tracks': tracks_of(result)}
+        self.pub.publish(String(data=json.dumps(out)))
+
+
+def tracks_of(result):
+    b = result.boxes
+    if b is None or not b.is_track:     # no detections, or not yet given a track id
+        return []
+    tracks = [{'id': i, 'cls': result.names[c], 'conf': round(p, 2), 'width': round(x2 - x1),
+               'box': [x1, y1, x2, y2]}
+              for i, c, p, (x1, y1, x2, y2) in zip(b.id.int().tolist(), b.cls.int().tolist(),
+                                                   b.conf.tolist(), b.xyxy.tolist())]
+    return sorted(tracks, key=lambda t: t['conf'], reverse=True)
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = DetectorNode()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    node.destroy_node()
+    rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,94 @@
+"""lock_node: holds a lock on one tracked target and publishes where it is.
+
+Subscribes
+  camera/image_raw  (sensor_msgs/Image)   raw BGR frames, buffered by stamp
+  detector/tracks   (std_msgs/String)     JSON {stamp, det_id, tracks:[{id, cls, box}]}
+  lock/command      (std_msgs/Int32)      track id to lock on, < 0 = release
+Publishes
+  target_coordinates (std_msgs/Float64MultiArray)
+      [x1, y1, x2, y2, det_id, stamp], or [] when the target is lost
+"""
+import json
+
+import numpy as np
+import rclpy
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import Image
+from std_msgs.msg import Float64MultiArray, Int32, String
+
+from code_example.lockClass import TargetLock
+
+# shortcut: 15 frames = 0.6 s at 25 fps; if YOLO lags more, locks fail -> keep frames by age instead
+MAX_FRAMES = 15
+STAMP_TOL = 0.005   # s; frame and track stamps this close are the same picture
+
+
+class LockNode(Node):
+    def __init__(self):
+        super().__init__('lock_node')
+        self.lock = TargetLock()
+        self.frames = {}          # stamp (s) -> BGR frame
+        self.last_tracks = None   # latest detector/tracks message as a dict
+
+        self.create_subscription(Image, 'camera/image_raw', self.on_image, qos_profile_sensor_data)
+        self.create_subscription(String, 'detector/tracks', self.on_tracks, 5)
+        self.create_subscription(Int32, 'lock/command', self.on_lock, 5)
+        self.pub = self.create_publisher(Float64MultiArray, 'target_coordinates', 5)
+        self.get_logger().info('lock_node ready')
+
+    # ---------------------------------------------------------------- frames
+    def on_image(self, msg):
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        self.frames[stamp] = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3)
+        while len(self.frames) > MAX_FRAMES:
+            del self.frames[min(self.frames)]
+
+    def frame_at(self, stamp):
+        """The buffered frame YOLO ran on, or None. Raises ValueError if the buffer is empty."""
+        best = min(self.frames, key=lambda s: abs(s - stamp))
+        return self.frames[best] if abs(best - stamp) <= STAMP_TOL else None
+
+    # ---------------------------------------------------------------- lock command
+    def on_lock(self, msg):
+        if msg.data < 0:
+            self.lock.release()
+            self.get_logger().info('released')
+            return
+        try:
+            track = next(t for t in self.last_tracks['tracks'] if t['id'] == msg.data)
+            frame = self.frame_at(self.last_tracks['stamp'])
+            ok = self.lock.start(frame, tuple(track['box']), track['id'], track['cls'])
+        except (TypeError, StopIteration, ValueError, AttributeError):
+            ok = False   # no tracks yet, unknown id, empty buffer or frame already gone
+        self.get_logger().info(f'lock {msg.data}: {"ok" if ok else "failed"}')
+
+    # ---------------------------------------------------------------- tracking
+    def on_tracks(self, msg):
+        d = json.loads(msg.data)
+        self.last_tracks = d
+        if not self.lock.is_locked():
+            return                       # Acquire owns the camera until we lock
+        frame = self.frames and self.frame_at(d['stamp']) or None
+        pos = self.lock.update_cnn(frame, d['tracks']) or self.lock.update_template(frame)
+        if pos is None:
+            self.pub.publish(Float64MultiArray(data=[]))
+            return
+        x1, y1, x2, y2 = pos
+        self.pub.publish(Float64MultiArray(
+            data=[float(x1), float(y1), float(x2), float(y2), float(d['det_id']), float(d['stamp'])]))
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = LockNode()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    node.destroy_node()
+    rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()
