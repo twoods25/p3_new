@@ -19,3 +19,9 @@ docker run -it --rm <nameofimage>:latest && docker rmi <nameofimage>:latest
     
 ## Docker remove ALL IMAGES and ps
 docker compose --profile "*" down --rmi local
+
+### Getting file tree in powershell
+tree /f /a
+
+# CD  
+cd C:\Users\tobia\Documents\GitHub\docker-ros2
