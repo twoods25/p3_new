@@ -105,3 +105,20 @@ def make_app(node):
         return jsonify(node.state())
 
     return app
+
+def main (args=None):
+    rclpy.init(args=args)
+    node = GuiNode()
+    server = make_server('0,0,0,0', PORT, make_app(node), threaded=True)
+    thereading.Thread(target=server.serve_forever, daemon=True).start()
+    node.get_logger().info(f'GUI server running on port {PORT}')
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    server.shutdown()
+    node.destroy_node()
+    rclpy.shutdown()
+
+    if __name__ == '__main__':
+        main()
