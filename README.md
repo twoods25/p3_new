@@ -31,3 +31,7 @@ docker exec -it ros2 bash
 
 # Or open a bash going through the entrypoint.sh (THIS IS THE MOST COMMONLY USED)
 docker exec -it ros2 /app/entrypoint.sh bash
+
+##### THIS NEW one is should be used, due to the --build with yolo/tensor engine
+# Takes 10+ min = Run once, and most is cached rebuilds faster  
+docker compose up --build ros2

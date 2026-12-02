@@ -1,7 +1,7 @@
 """detector_node: YOLO tracking on the newest frame. Replaces DetectionModel (yoloClass.py).
 
 Subscribes
-  camera/image_raw  (sensor_msgs/Image)  depth 1: while YOLO runs, newer frames replace older ones
+  camera/ptz_frame  (sensor_msgs/Image)  depth 1: while YOLO runs, newer frames replace older ones
 Publishes
   detector/tracks   (std_msgs/String)    JSON {det_id, stamp, tracks:[{id, cls, conf, width, box}]}
                                          stamp = header.stamp of the frame YOLO ran on,
@@ -19,6 +19,7 @@ from std_msgs.msg import String
 from ultralytics import YOLO
 from pathlib import Path
 
+from drone_interfaces.msg import PtzFrame
 from code_example.credentials import MODEL, DEFAULT_CONFIDENCE
 
 IMGSZ = int(os.environ.get('ENGINE_IMGSZ', '1280'))    # run002 drone model was trained at 1280: set 1280 for it
@@ -33,17 +34,18 @@ class DetectorNode(Node):
         self.model = YOLO(str(engine), task='detect') if engine.exists() else YOLO(MODEL)
         self.det_id = 0
         qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
-        self.create_subscription(Image, 'camera/image_raw', self.on_image, qos)
+        self.create_subscription(PtzFrame, 'camera/ptz_frame', self.on_image, qos)
         self.pub = self.create_publisher(String, 'detector/tracks', 5)
         self.get_logger().info(f'detector ready: {MODEL}')
 
-    def on_image(self, msg):
-        frame = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3)
+    def on_image(self, msg: PtzFrame):
+        img = msg.image
+        frame = np.frombuffer(img.data, np.uint8).reshape(img.height, img.width, 3)
         result = self.model.track(frame, persist=True, conf=DEFAULT_CONFIDENCE,
                                   imgsz=IMGSZ, half=HALF, verbose=False)[0]
         self.det_id += 1
         out = {'det_id': self.det_id,
-               'stamp': msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9,
+               'stamp': img.header.stamp.sec + img.header.stamp.nanosec * 1e-9,
                'tracks': tracks_of(result)}
         self.pub.publish(String(data=json.dumps(out)))
 

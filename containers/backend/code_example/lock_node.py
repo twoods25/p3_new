@@ -31,7 +31,7 @@ class LockNode(Node):
         self.frames = {}          # stamp (s) -> BGR frame
         self.last_tracks = None   # latest detector/tracks message as a dict
 
-        self.create_subscription(Image, 'camera/image_raw', self.on_image, qos_profile_sensor_data)
+        self.create_subscription(Image, 'camera/ptz_frame', self.on_image, qos_profile_sensor_data)
         self.create_subscription(String, 'detector/tracks', self.on_tracks, 5)
         self.create_subscription(Int32, 'lock/command', self.on_lock, 5)
         self.pub = self.create_publisher(Float64MultiArray, 'target_coordinates', 5)

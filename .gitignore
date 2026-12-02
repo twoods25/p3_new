@@ -1,6 +1,4 @@
-*.env*
 .git
-.env*
 *node_modules*/
 *__pycache__*/
 *dist*/
@@ -9,6 +7,8 @@
 ros2/ws/build/
 ros2/ws/install/
 ros2/ws/log/
+
+`n*.engine`n*.onnx
 
 
 ###                                 ----EXTRA EXCLUDES----                                ###
@@ -28,9 +28,7 @@ __pycache__/
 *$py.class
 *.so
 .Python
-env/
 venv/
-ENV/
 .venv/
 *.egg-info/
 .pytest_cache/
@@ -53,12 +51,12 @@ cmake_install.cmake
 Makefile
 
 # --- Miljøvariabler & Hemmeligheder ---
-.env
-.env.*
-!.env.example
-*.pem
-*.key
-secrets/
+#.env
+#.env.*
+#!.env.example
+#*.pem
+#*.key
+#secrets/
 
 # --- Editor & IDE ---
 .vscode/
