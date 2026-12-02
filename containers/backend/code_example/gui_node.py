@@ -62,34 +62,9 @@ class GuiNode(Node):
                      'targets': tracks[1] if tracks else None, others: tracks[1], 'threat':None,
                       'lock': { 'id': self.lock_id, 'box': self.lock_box } if self.lock_id is not None else None }
 
-def on_tracks(self, msg):
-        self.tracks = json.loads(msg.data)['tracks']
-
-def on_position(self, msg):
-        pan, tilt, zoom, deg, stamp = msg.data
-        self.position = {'pan': pan, 'tilt': tilt, 'zoom': zoom, 'deg': deg, 'timestamp': stamp}
-
-def on_target(self, msg):
-        self.lock_box = list(msg.data[:4])  """x1, y1, x2, y2"""  if msg.data else None
-
-def on_rec(self, msg):
-        self.recording = msg.data
-
-def state(self):
-        pos = self.position
-        if pos and time.time() - pos['timestamp'] > max_age:
-            pos = None
-
-        tracks = self.tracks
-        return { 'recording': self.recording, 'file': None, 'manuever': self.manual,
-                'stops': self.stops, 'mode': 'track', 'heading': pos,
-                 'targets': tracks[1] if tracks else None, others: tracks[1], 'threat':None,
-                  'lock': { 'id': self.lock_id, 'box': self.lock_box } if self.lock_id is not None else None }
-
 
 def make_app(node):
-    app = Flask(__name__, static_folder=os.path.join(get_package_share_directory('code_example'), 'web'))
-    app.config['JSONIFY_PRETTYPRINT_REGULAR'] = True
+    app = Flask(__name__, static_folder=os.path.join(get_package_share_directory('code_example'), 'static'))
 
     @app.route('/')
     def index():
@@ -101,6 +76,32 @@ def make_app(node):
 
     @app.route('/record', methods=['POST'])
     def record():
-        return jsonify({'status': 'success'})
+        node.rec_pub.publish(Bool(data=not node.recording))
+        return jsonify(node.state())
+
+    @app.route('/manual', methods=['POST'])
+    def manual():
+        node.manual = not node.manual   # shown only; nothing acts on it yet (as before)
+        return jsonify(node.state())
+
+    @app.route('/stop', methods=['POST'])
+    def stop():
+        node.stops += 1
+        node.stop_pub.publish(Empty())
+        return jsonify(node.state())
+
+    @app.route('/lock/<int:track_id>', methods=['POST'])
+    def lock(track_id):
+        if not any(t['id'] == track_id for t in node.tracks):
+            return jsonify({**node.state(), 'error': f'no track {track_id}'}), 404
+        node.lock_id = track_id
+        node.lock_pub.publish(Int32(data=track_id))
+        return jsonify(node.state())
+
+    @app.route('/unlock', methods=['POST'])
+    def unlock():
+        node.lock_id = node.lock_box = None
+        node.lock_pub.publish(Int32(data=-1))
+        return jsonify(node.state())
 
     return app
