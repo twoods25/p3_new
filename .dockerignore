@@ -1,51 +1,25 @@
-*.env*
-.git
-.env*
-*node_modules*/
-*__pycache__*/
-*dist*/
-*.vite*/
-*backups*/
-ros2/ws/build/
-ros2/ws/install/
-ros2/ws/log/
+# Environments & Secrets
+.env
+.env.*
+*.pem
+*.key
+secrets/
 
-# VERY IMPORTANT: will overflow git (700mb) git max per month approx 1gb, so we need to ignore this folder
-uav_types_yolo26m_run002_fp16_1280.engine
-uav_types_yolo26m_run002.fp16.onnx
-uav_types_yolo26m_run002.onnx
+# Local Docker overrides (keep docker-compose.yaml & Dockerfiles tracked!)
+docker-compose.override.yml
 
-.onnx
-.engine
-
-###                                 ----EXTRA EXCLUDES----                                ###
-# --- Git & Versionsstyring ---
-.git
-.gitignore
-.gitattributes
-.github
-
-# --- Docker-filer selv ---
-Dockerfile*
-docker-compose*
-.dockerignore
-
-# --- Dokumentation ---
-README.md
-LICENSE
-docs/
-*.md
-
-# --- ROS / ROS2 Lokale Builds ---
-build/
-install/
-log/
-devel/
+# Large Models & Data
+models/
+data/
+datasets/
+*.onnx
+*.engine
+*.pt
 *.bag
 *.db3
 *.mcap
 
-# --- Python ---
+# Python & C++
 __pycache__/
 *.py[cod]
 .venv/
@@ -53,33 +27,30 @@ venv/
 env/
 .pytest_cache/
 .mypy_cache/
-
-# --- C / C++ Lokale Builds ---
 CMakeFiles/
 CMakeCache.txt
 *.o
 *.so
 *.a
 
-# --- Miljøvariabler & Hemmeligheder (Vigtigt for sikkerhed!) ---
-.env
-.env.*
-*.pem
-*.key
-secrets/
+# ROS 2 Local Builds
+build/
+install/
+log/
+devel/
 
-# --- Editor & OS-skrammel ---
+# Node / Frontend
+node_modules/
+dist/
+.vite/
+
+# Editor & OS
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 *.swp
-
-# --- Tunge Data & Logs ---
 *.log
 *.tmp
 *.zip
 *.tar.gz
-data/
-datasets/
-models/

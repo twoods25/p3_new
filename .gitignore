@@ -70,6 +70,7 @@ Makefile
 
 # --- Editor & IDE ---
 .vscode/
+*.vscode/
 .idea/
 *.swp
 *.swo
