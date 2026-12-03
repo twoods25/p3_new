@@ -1,7 +1,7 @@
 """lock_node: holds a lock on one tracked target and publishes where it is.
 
 Subscribes
-  camera/image_raw  (sensor_msgs/Image)   raw BGR frames, buffered by stamp
+  camera/ptz_frame  (drone_interfaces/PtzFrame)   PTZ frame, buffered by stamp
   detector/tracks   (std_msgs/String)     JSON {stamp, det_id, tracks:[{id, cls, box}]}
   lock/command      (std_msgs/Int32)      track id to lock on, < 0 = release
 Publishes
@@ -14,7 +14,7 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import Image
+from drone_interfaces.msg import PtzFrame
 from std_msgs.msg import Float64MultiArray, Int32, String
 
 from code_example.lockClass import TargetLock
@@ -31,7 +31,7 @@ class LockNode(Node):
         self.frames = {}          # stamp (s) -> BGR frame
         self.last_tracks = None   # latest detector/tracks message as a dict
 
-        self.create_subscription(Image, 'camera/ptz_frame', self.on_image, qos_profile_sensor_data)
+        self.create_subscription(PtzFrame, 'camera/ptz_frame', self.on_image, qos_profile_sensor_data)
         self.create_subscription(String, 'detector/tracks', self.on_tracks, 5)
         self.create_subscription(Int32, 'lock/command', self.on_lock, 5)
         self.pub = self.create_publisher(Float64MultiArray, 'target_coordinates', 5)

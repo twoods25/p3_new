@@ -10,6 +10,16 @@ ros2/ws/log/
 
 `n*.engine`n*.onnx
 
+# Large Models & Data
+#models/
+data/
+datasets/
+*.onnx
+*.engine
+#*.pt
+*.bag
+*.db3
+*.mcap
 
 ###                                 ----EXTRA EXCLUDES----                                ###
 # --- ROS / ROS2 Build & Logs ---

@@ -10,9 +10,13 @@ ros2/ws/build/
 ros2/ws/install/
 ros2/ws/log/
 
+# VERY IMPORTANT: will overflow git (700mb) git max per month approx 1gb, so we need to ignore this folder
+uav_types_yolo26m_run002_fp16_1280.engine
+uav_types_yolo26m_run002.fp16.onnx
+uav_types_yolo26m_run002.onnx
 
-
-
+.onnx
+.engine
 
 ###                                 ----EXTRA EXCLUDES----                                ###
 # --- Git & Versionsstyring ---
