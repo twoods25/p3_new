@@ -16,13 +16,21 @@ def generate_launch_description():
             output='screen'
         ),
         Node(
-            package='code_example', 
-            executable='detector_node', 
-            name='detector_node', 
-            output='screen'),
-        
-        Node(package='code_example', 
-             executable='lock_node', 
-             name='lock_node', 
-             output='screen'),  
+            package='code_example',
+            executable='detector_node',
+            name='detector_node',
+            output='screen'
+        ),
+        Node(
+            package='code_example',
+            executable='lock_node',
+            name='lock_node',
+            output='screen'
+        ),
+        Node(
+            package='code_example',
+            executable='gui_node',
+            name='gui_node',
+            output='screen'
+        ),
     ])

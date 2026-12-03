@@ -16,6 +16,7 @@ services:
     <<: *ros-common
     profiles: ["ros"]
     container_name: ros2
+    network_mode: host #GUI on 8080, and camera on 169.254.x.x, needs it anyway.
     build:
       context: .
       dockerfile: containers/backend/Dockerfile
