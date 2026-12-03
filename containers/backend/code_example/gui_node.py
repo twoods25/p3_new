@@ -18,8 +18,8 @@ from std_msgs.msg import Bool, Empty, Float64MultiArray, Int32, String
 from werkzeug.serving import make_server
 
 
-port = 8080
-max_age = 3.0  # s; older than this, the GUI will show "no data" for the camera position and target coordinates
+PORT = 8080
+MAX_AGE = 3.0  # s; older than this, the GUI will show "no data" for the camera position and target coordinates
 
 
 
@@ -29,24 +29,24 @@ class GuiNode(Node):
             super().__init__('gui_node')
             self.tracks, self.position, self.lock_id, self.lock_box = [], None, None, None
             self.recording, self.manual, self.stops = False, False, 0
-            self.create_subscription(String, 'detector/tracks', self.tracks_callback, 5)
-            self.create_subscription(Float64MultiArray, 'camera/position', self.position_callback, 5)
-            self.create_subscription(Float64MultiArray, 'target_coordinates', self.target_callback, 5)
-            self.create_subscription(Bool, 'recorder/state', self.on_rec, 5)
+            self.create_subscription(String, 'detector/tracks', self.on_tracks, 5)
+            self.create_subscription(Float64MultiArray, 'camera/position', self.on_position, 5)
+            self.create_subscription(Float64MultiArray, 'target_coordinates', self.on_target, 5)
+            self.create_subscription(Bool, 'recorder/state', self.on_recording_state, 5)
             latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.lock_pub = self.create_publisher(Int32, 'lock/command', latched)
             self.stop_pub = self.create_publisher(Empty, 'ptz/stop', 5)
             self.rec_pub = self.create_publisher(Bool, 'recorder/command', 5)
 
-        def on_tracks(msg):
+        def on_tracks(self, msg):
             self.tracks =json.loads(msg.data) ['tracks']
 
-        def on_position(msg):
+        def on_position(self, msg):
             pan, tilt, zoom, deg, stamp = msg.data
             self.position = {'pan': pan, 'tilt': tilt, 'zoom': zoom, 'deg': deg, 'timestamp': stamp}
 
         def on_target(self, msg):
-            self.lock_box = list(msg.data[:4])  """x1, y1, x2, y2"""  if msg.data else None
+            self.lock_box = list(msg.data[:4])  if msg.data else None
 
         def on_rec(self, msg):
             self.recording = msg.data
@@ -57,9 +57,9 @@ class GuiNode(Node):
                 pos = None
 
             tracks = self.tracks
-            return { 'recording': self.recording, 'file': None, 'manuever': self.manual,
+            return { 'recording': self.recording, 'file': None, 'manual': self.manual,
                     'stops': self.stops, 'mode': 'track', 'heading': pos,
-                     'targets': tracks[1] if tracks else None, others: tracks[1], 'threat':None,
+                     'targets': tracks[0] if tracks else None, 'others': tracks[1] if len(tracks) > 1 else None, 'threat':None,
                       'lock': { 'id': self.lock_id, 'box': self.lock_box } if self.lock_id is not None else None }
 
 
@@ -109,8 +109,8 @@ def make_app(node):
 def main (args=None):
     rclpy.init(args=args)
     node = GuiNode()
-    server = make_server('0,0,0,0', PORT, make_app(node), threaded=True)
-    thereading.Thread(target=server.serve_forever, daemon=True).start()
+    server = make_server('0.0.0.0', PORT, make_app(node), threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     node.get_logger().info(f'GUI server running on port {PORT}')
     try:
         rclpy.spin(node)
@@ -120,5 +120,5 @@ def main (args=None):
     node.destroy_node()
     rclpy.shutdown()
 
-    if __name__ == '__main__':
-        main()
+if __name__ == '__main__':
+    main()

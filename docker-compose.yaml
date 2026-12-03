@@ -16,6 +16,7 @@ services:
     <<: *ros-common
     profiles: ["ros"]
     container_name: ros2
+    network_mode: host #GUI on 8080, and camera on 169.254.x.x, needs it anyway.
     build:
       context: .   #Since the context is "." it runs and build with the compose of the .yaml file. set to e.g.  "context: ./containers/db"
       dockerfile: containers/backend/Dockerfile

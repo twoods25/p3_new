@@ -12,6 +12,7 @@ setup(
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
+        (os.path.join('share', package_name, 'static'), glob('static/*')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -24,7 +25,8 @@ setup(
             'feed_node = code_example.feed_node:main',
             'my_subscriber = code_example.my_subscriber:main',
             'lock_node = code_example.lock_node:main',
-            'detector_node = code_example.detector_node:main'
+            'detector_node = code_example.detector_node:main',
+            'gui_node = code_example.gui_node:main',
         ],
     },
 )

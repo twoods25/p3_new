@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PTZ Control</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 24px; background: #0d1117; color: #e6edf3; }
+  button { font-size: 18px; padding: 14px 24px; margin: 0 8px 8px 0; border-radius: 8px;
+           border: 1px solid #444; background: #161b22; color: #e6edf3; cursor: pointer; }
+  #record.on { background: #c62828; color: white; border-color: #c62828; }
+  #manual.on { background: #1565c0; color: white; border-color: #1565c0; }
+  #stop { background: #333; color: white; }
+  #info { font-family: monospace; color: #8b949e; }
+  #error { color: #ff7b72; }
+  #mode { font-size: 14px; padding: 4px 10px; border-radius: 6px; background: #58a6ff;
+          color: #0d1117; vertical-align: middle; }
+
+  /* Two columns: video on the left, panel on the right. Wraps under each other on a small screen. */
+  #main  { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  #left  { flex: 3 1 560px; }
+  #panel { flex: 1 1 320px; display: flex; flex-direction: column; gap: 12px; }
+  #video { aspect-ratio: 16 / 9; background: #1e2836; border-radius: 12px; margin-bottom: 12px;
+           display: flex; align-items: center; justify-content: center; color: #8b949e; }
+
+  .card    { background: #161b22; border: 1px solid #2a3240; border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #8b949e; }
+  .big     { font-family: monospace; font-size: 40px; font-weight: 600; }
+  .row     { display: flex; justify-content: space-between; font-family: monospace; margin-top: 6px; }
+
+  /* Threat buttons: three side by side, the chosen one gets its colour */
+  .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .lvl    { margin: 0; padding: 12px 0; font-size: 14px; }
+  .lvl.on[data-level="1"] { background: #58a6ff; color: #0d1117; }
+  .lvl.on[data-level="2"] { background: #f0a030; color: #0d1117; }
+  .lvl.on[data-level="3"] { background: #ff6b4a; color: #0d1117; }
+</style>
+</head>
+<body>
+  <h1>PTZ Control <span id="mode"></span></h1>
+
+  <div id="main">
+
+    <div id="left">
+      <div id="video">Video comes in step 5</div>
+      <button id="record">Record</button>
+      <button id="manual">Auto</button>
+      <button id="stop">Stop camera</button>
+      <p id="info"></p>
+      <p id="error"></p>
+    </div>
+
+    <aside id="panel">
+
+      <section class="card">
+        <h2>Heading</h2>
+        <svg viewBox="0 0 220 220" width="200" height="200" style="display: block; margin: 0 auto;">
+          <circle cx="110" cy="110" r="100" fill="#0d1117" stroke="#2a3240" stroke-width="2"/>
+          <text x="110" y="35"  text-anchor="middle" fill="#ff8a70" font-weight="bold">N</text>
+          <text x="190" y="115" text-anchor="middle" fill="#c9d3dd">E</text>
+          <text x="110" y="195" text-anchor="middle" fill="#c9d3dd">S</text>
+          <text x="30"  y="115" text-anchor="middle" fill="#c9d3dd">W</text>
+          <!-- The needle is drawn pointing up (north). JavaScript turns the whole group. -->
+          <g id="needle">
+            <line x1="110" y1="110" x2="110" y2="34" stroke="#58a6ff" stroke-width="4" stroke-linecap="round"/>
+            <polygon points="110,22 103,38 117,38" fill="#58a6ff"/>
+          </g>
+          <circle cx="110" cy="110" r="6" fill="#58a6ff"/>
+        </svg>
+        <div style="text-align: center;"><span id="deg" class="big">---°</span> <span id="dir">--</span></div>
+        <div class="row"><span>Pan</span><span id="pan">-</span></div>
+        <div class="row"><span>Tilt</span><span id="tilt">-</span></div>
+        <div class="row"><span>Zoom</span><span id="zoom">-</span></div>
+      </section>
+
+      <section class="card">
+        <h2>Threat level</h2>
+        <div class="levels">
+          <button class="lvl" data-level="1">1 · Low</button>
+          <button class="lvl" data-level="2">2 · Medium</button>
+          <button class="lvl" data-level="3">3 · High</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Tag</h2>
+        <div id="tag-id" class="big">-</div>
+        <div class="row"><span>Class</span><span id="tag-cls">-</span></div>
+        <div class="row"><span>Confidence</span><span id="tag-conf">-</span></div>
+        <div class="row"><span>Width</span><span id="tag-width">-</span></div>
+        <div class="row"><span>Others</span><span id="others">-</span></div>
+      </section>
+
+    </aside>
+  </div>
+
+<script>
+// Sends a button press to the server and shows the state it answers with.
+async function send(path) {
+  try {
+    const answer = await fetch(path, { method: "POST" });
+    show(await answer.json());
+  } catch (e) {
+    document.getElementById("error").textContent = "No answer from the server";
+  }
+}
+
+// Asks the server for the state. Runs every 200 ms.
+async function update() {
+  try {
+    const answer = await fetch("/state");
+    show(await answer.json());
+  } catch (e) {
+    document.getElementById("error").textContent = "No answer from the server";
+  }
+}
+
+// Writes a text into the element with this id.
+function setText(id, text) {
+  document.getElementById(id).textContent = text;
+}
+
+// 0° = N, 45° = NE ... Math.round(deg / 45) gives 0 to 8, and % 8 turns 8 (360°) back into 0 (N).
+function compassName(deg) {
+  return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(deg / 45) % 8];
+}
+
+// The page only shows what the server says; the state itself lives in Python.
+function show(s) {
+  const rec = document.getElementById("record");
+  rec.textContent = s.recording ? "Stop recording" : "Record";
+  rec.classList.toggle("on", s.recording);
+
+  const man = document.getElementById("manual");
+  man.textContent = s.manual ? "Manual" : "Auto";
+  man.classList.toggle("on", s.manual);
+
+  setText("mode", s.mode || "");
+
+ // Heading. SVG rotate turns clockwise like a compass, around the centre (110, 110).
+  if (s.heading) {
+    const deg = s.heading.deg;
+    document.getElementById("needle").setAttribute("transform", `rotate(${deg} 110 110)`);
+    setText("deg", (Math.round(deg) % 360).toString().padStart(3, "0") + "°");
+    setText("dir", compassName(deg));
+    setText("pan", s.heading.pan.toFixed(1) + "°");
+    setText("tilt", s.heading.tilt.toFixed(1) + "°");
+    setText("zoom", s.heading.zoom);
+  } else {                                     // camera not answering: show unknown, not old values
+    setText("deg", "---°");
+    setText("dir", "--");
+    setText("pan", "-");
+    setText("tilt", "-");
+    setText("zoom", "-");
+  }
+
+  // Threat level: mark the button whose level is the one the server has.
+  document.querySelectorAll(".lvl").forEach(b => {
+    b.classList.toggle("on", Number(b.dataset.level) === s.threat);
+  });
+
+  // Tag: the followed target, or "-" when nothing is tracked.
+  const t = s.target;
+  setText("tag-id",    t ? "ID " + t.id : "-");
+  setText("tag-cls",   t ? t.cls : "-");
+  setText("tag-conf",  t ? t.conf.toFixed(2) : "-");
+  setText("tag-width", t ? t.width + " px" : "-");
+  setText("others", (s.others || []).map(o => `ID ${o.id} ${o.cls}`).join(", ") || "-");
+
+  setText("info", JSON.stringify(s));
+  setText("error", s.error || "");
+}
+
+document.getElementById("record").onclick = () => send("/record");
+document.getElementById("manual").onclick = () => send("/manual");
+document.getElementById("stop").onclick = () => send("/stop");
+
+update();                    // show the state when the page opens
+setInterval(update, 200);    // and again every 200 ms
+</script>
+</body>
+</html>
