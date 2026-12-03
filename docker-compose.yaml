@@ -18,8 +18,12 @@ services:
     container_name: ros2
     network_mode: host #GUI on 8080, and camera on 169.254.x.x, needs it anyway.
     build:
-      context: .   #Since the context is "." it runs and build with the compose of the .yaml file. set to e.g.  "context: ./containers/db"
+      context: .
       dockerfile: containers/backend/Dockerfile
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-deps}
+        # This is for fail safe, maybe can be removed, handled in dockerfile backend and .env
+        # TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cu126/}
     environment:
       - ROS_DOMAIN_ID=42
       - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
@@ -27,15 +31,21 @@ services:
       - BUILD_ENGINE=1
       - ENGINE_IMGSZ=1280
       - HOME=/tmp
+      - DISPLAY=:0
+      - WAYLAND_DISPLAY=wayland-0
+      - XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir
+      - PULSE_SERVER=/mnt/wslg/PulseServer
+      - QT_X11_NO_MITSHM=1
     volumes:
       - ./fastdds_shm.xml:/etc/fastdds_shm.xml:ro
       - ./models:/app/models
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - /mnt/wslg:/mnt/wslg
     user: "${UID}:${GID}"
     deploy:
       resources:
         reservations:
           devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
-  
 
   db:
     <<: *ros-common

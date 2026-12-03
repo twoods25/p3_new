@@ -2,6 +2,8 @@
 opencv-python-headless
 ultralytics
 tensorrt-cu12
+nvidia-modelopt
+lap>=0.5.12
 onnx
 onnxslim
 av>=13.0.0
