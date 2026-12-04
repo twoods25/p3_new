@@ -23,7 +23,7 @@ from drone_interfaces.msg import PtzFrame
 from code_example.credentials import MODEL, DEFAULT_CONFIDENCE
 
 IMGSZ = int(os.environ.get('ENGINE_IMGSZ', '1280'))    # run002 drone model was trained at 1280: set 1280 for it
-HALF = False   # True: 74 vs 123 ms per frame at 1280
+HALF = True   # True: 74 vs 123 ms per frame at 1280
 
 
 class DetectorNode(Node):
