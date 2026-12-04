@@ -19,9 +19,9 @@ from std_msgs.msg import Float64MultiArray, Int32, String
 
 from code_example.lockClass import TargetLock
 
-# shortcut: 15 frames = 0.6 s at 25 fps; if YOLO lags more, locks fail -> keep frames by age instead
-MAX_FRAMES = 15
-STAMP_TOL = 0.005   # s; frame and track stamps this close are the same picture
+# Constants
+MAX_AGE = 0.6        # seconds, max age of a frame to be used for tracking
+STAMP_TOL = 0.005     # seconds, max difference between frame and tracks stamp to be considered the same frame
 
 
 class LockNode(Node):
@@ -39,10 +39,11 @@ class LockNode(Node):
 
     # ---------------------------------------------------------------- frames
     def on_image(self, msg):
+        img = msg.image
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
-        self.frames[stamp] = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3)
-        while len(self.frames) > MAX_FRAMES:
-            del self.frames[min(self.frames)]
+        self.frames[stamp] = np.frombuffer(img.data, dtype=np.uint8).reshape((img.height, img.width, 3))
+        for s in [s for s in self.frames if s < stamp - MAX_AGE]:
+            del self.frames[s]
 
     def frame_at(self, stamp):
         """The buffered frame YOLO ran on, or None. Raises ValueError if the buffer is empty."""
@@ -66,6 +67,7 @@ class LockNode(Node):
     # ---------------------------------------------------------------- tracking
     def on_tracks(self, msg):
         d = json.loads(msg.data)
+        if self.frames: self.get_logger().info(f'yolo lag {max(self.frames) - d["stamp"]:.3f} s', throttle_duration_sec=2.0)
         self.last_tracks = d
         if not self.lock.is_locked():
             return                       # Acquire owns the camera until we lock
