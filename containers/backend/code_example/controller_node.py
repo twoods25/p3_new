@@ -20,31 +20,22 @@ from rclpy.node import Node
 from std_msgs.msg import Empty, Float64MultiArray
 
 from code_example.credentials import (CAMERA_IP, CAMERA_USER, CAMERA_PASSWORD, V_MAX, FRAME_WIDTH as W, FRAME_HEIGHT as H)
+from code_example.pidClass import AxisPID
 
 
-KP = 1.0        #speed per unit of error (pixels)
+SPEED = 60      #PID output 1.0 -> this speed (old TRACK_SPEED); V_MAX still caps it
 TIMEOUT = 2.0   #seconds without any target message before stopping (lock_node itself stops us after 1.5 s)
 ZOOM_SEARCH = -10  #slow zoom out while lock_node searches for a lost target (-100..100)
-DEADBAND = 0.03    #inside this error the camera does not move, to avoid jittering
 
 
 
-
-def speeds(box):
-    """Box (x1, y1, x2, y2) in pixels -> (pan, tilt) speed for continuouspantiltmove."""
-    x1, y1, x2, y2 = box
-    ex = ((x1 + x2) / 2 - W / 2) /(W/ 2)   #error in [-1, 1]
-    ey = ((y1 + y2) / 2 - H / 2) /(H/ 2)   #error in [-1, 1]
-
-    clamp = lambda v: round(max(-V_MAX, min(V_MAX, v)))   #clamp to [-V_MAX, V_MAX]
-    return (0 if abs(ex) < DEADBAND else clamp(KP * ex * 100), 
-            0 if abs(ey) < DEADBAND else clamp(-KP * ey * 100))
 
 class ControllerNode(Node):
 
     def on_stop(self, msg):
         self.stop('gui stop')
         self.zoom(0)
+        self.reset_pid()
         
     def __init__(self):
         super().__init__('controller_node')
@@ -53,6 +44,8 @@ class ControllerNode(Node):
         self.last_target = 0.0
         self.moving = False
         self.zooming = 0
+        self.pan_pid, self.tilt_pid = AxisPID(), AxisPID()
+        self.last_stamp = None    # stamp of the last detection, for dt
         self.create_subscription(Float64MultiArray, 'target_coordinates', self.on_target, 5)
         self.create_subscription(Empty, 'ptz/stop', self.on_stop, 5)
         self.create_timer(0.1, self.watchdog)
@@ -61,10 +54,26 @@ class ControllerNode(Node):
         if not msg.data:   #empty array means lost target: lock_node is searching
             self.stop('lost target')
             self.zoom(ZOOM_SEARCH)
+            self.reset_pid()      # found again later: start fresh, no old I or D
             return
         self.zoom(0)
         self.last_target = time.time()
-        self.send(*speeds(msg.data[:4]))
+        self.send(*self.speeds(msg.data))
+
+    def speeds(self, data):
+        """[x1, y1, x2, y2, det_id, stamp] -> (pan, tilt) speed for continuouspantiltmove."""
+        x1, y1, x2, y2, _, stamp = data[:6]
+        ex = ((x1 + x2) / 2 - W / 2) / (W / 2)   #error in [-1, 1], + = target right
+        ey = ((y1 + y2) / 2 - H / 2) / (H / 2)   #error in [-1, 1], + = target low
+        dt = 0.0 if self.last_stamp is None else min(0.5, max(0.02, stamp - self.last_stamp))
+        self.last_stamp = stamp
+        clamp = lambda v: round(max(-V_MAX, min(V_MAX, v * SPEED)))
+        return clamp(self.pan_pid.update(ex, dt)), clamp(-self.tilt_pid.update(ey, dt))   # - : + tilt = up
+
+    def reset_pid(self):
+        self.pan_pid.reset()
+        self.tilt_pid.reset()
+        self.last_stamp = None
                   
     def watchdog(self):
         if self.moving and time.time() - self.last_target > TIMEOUT:
