@@ -23,10 +23,12 @@ setup(
     entry_points={
         'console_scripts': [
             'feed_node = code_example.feed_node:main',
-            'my_subscriber = code_example.my_subscriber:main',
             'lock_node = code_example.lock_node:main',
             'detector_node = code_example.detector_node:main',
+            'position_node = code_example.position_node:main',
+            'controller_node = code_example.controller_node:main',
             'gui_node = code_example.gui_node:main',
+            'recorder_node = code_example.recorder_node:main',
         ],
     },
 )
