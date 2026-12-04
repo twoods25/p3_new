@@ -40,6 +40,7 @@ class GuiNode(Node):
             self.create_subscription(String, 'detector/tracks', self.on_tracks, 5)
             self.create_subscription(Float64MultiArray, 'camera/position', self.on_position, 5)
             self.create_subscription(Float64MultiArray, 'target_coordinates', self.on_target, 5)
+            self.create_subscription(Int32, 'lock/command', self.on_lock_cmd, 5)   # lock_node sends -1 when it lets go
             self.create_subscription(Bool, 'recorder/state', self.on_recording_state, 5)
             latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.lock_pub = self.create_publisher(Int32, 'lock/command', latched)
@@ -74,6 +75,10 @@ class GuiNode(Node):
             pan, tilt, zoom, deg, stamp = msg.data
             self.position = {'pan': pan, 'tilt': tilt, 'zoom': zoom, 'deg': deg, 'timestamp': stamp}
 
+        def on_lock_cmd(self, msg):
+            if msg.data < 0:
+                self.lock_id = self.lock_box = None
+
         def on_target(self, msg):
             self.lock_box = list(msg.data[:4])  if msg.data else None
 
@@ -89,6 +94,8 @@ class GuiNode(Node):
             return { 'recording': self.recording, 'file': None, 'manual': self.manual,
                     'stops': self.stops, 'mode': 'track', 'heading': pos,
                      'targets': tracks[0] if tracks else None, 'others': tracks[1:], 'threat':None,
+                     'tracks': tracks,   # all boxes, so a click in the video can find the one under the mouse
+                     'frame_size': [self.frame.shape[1], self.frame.shape[0]] if self.frame is not None else None,
                       'lock': { 'id': self.lock_id, 'box': self.lock_box } if self.lock_id is not None else None }
 
 
