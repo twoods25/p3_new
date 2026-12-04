@@ -11,14 +11,20 @@ def generate_launch_description():
         ),
         Node(
             package='code_example',
-            executable='my_subscriber',
-            name='subscriber',
+            executable='detector_node',
+            name='detector_node',
             output='screen'
         ),
         Node(
             package='code_example',
-            executable='detector_node',
-            name='detector_node',
+            executable='position_node',
+            name='position_node',
+            output='screen'
+        ),
+        Node(
+            package='code_example',
+            executable='controller_node',
+            name='controller_node',
             output='screen'
         ),
         Node(
@@ -31,6 +37,12 @@ def generate_launch_description():
             package='code_example',
             executable='gui_node',
             name='gui_node',
+            output='screen'
+        ),
+        Node(
+            package='code_example',
+            executable='recorder_node',
+            name='recorder_node',
             output='screen'
         ),
     ])

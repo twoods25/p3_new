@@ -36,9 +36,9 @@ def speeds(box):
     return (0 if abs(ex) < DEADBAND else clamp(KP * ex * 100), 
             0 if abs(ey) < DEADBAND else clamp(KP * ey * 100))
 
- class ControlerNode(Node):
+class ControllerNode(Node):
     def __init__(self):
-        super().__init__('controler_node')
+        super().__init__('controller_node')
         self.session = requests.Session()
         self.session.auth = HTTPDigestAuth(CAMERA_USER, CAMERA_PASSWORD)
         self.last_target = 0.0
@@ -63,7 +63,7 @@ def speeds(box):
             self.get_logger().info(f'sending stop command to camera: {why}')
             self.send(0, 0)
 
-     def send(self, pan, tilt):
+    def send(self, pan, tilt):
         try :
             self.session.get(f'http://{CAMERA_IP}/axis-cgi/com/ptz.cgi?continuouspantiltmove={pan},{tilt}', timeout=0.5).raise_for_status()
             self.moving = (pan, tilt) != (0, 0)
@@ -72,12 +72,13 @@ def speeds(box):
 
 def main(args=None):
     rclpy.init(args=args)
-    node = ControlerNode()
+    node = ControllerNode()
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass
     node.destroy_node()
     rclpy.try_shutdown() 
+    
 if __name__ == '__main__':
     main()

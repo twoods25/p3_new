@@ -48,7 +48,7 @@ class GuiNode(Node):
         def on_target(self, msg):
             self.lock_box = list(msg.data[:4])  if msg.data else None
 
-        def on_rec(self, msg):
+        def on_recording_state(self, msg):
             self.recording = msg.data
 
         def state(self):
