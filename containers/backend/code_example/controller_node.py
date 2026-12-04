@@ -17,7 +17,7 @@ import rclpy
 import requests
 from requests.auth import HTTPDigestAuth
 from rclpy.node import Node
-from std_msgs.msg import Empty, Float32MultiArray
+from std_msgs.msg import Empty, Float64MultiArray
 
 from code_example.credentials import (CAMERA_IP, CAMERA_USER, CAMERA_PASSWORD, V_MAX, FRAME_WIDTH as W, FRAME_HEIGHT as H)
 
@@ -26,24 +26,31 @@ KP = 1.0        #speed per unit of error (pixels)
 TIMEOUT = 0.5   #seconds to wait for a new target before stopping the camera
 DEADBAND = 0.03    #inside this error the camera does not move, to avoid jittering
 
+
+
+
 def speeds(box):
     """Box (x1, y1, x2, y2) in pixels -> (pan, tilt) speed for continuouspantiltmove."""
     x1, y1, x2, y2 = box
     ex = ((x1 + x2) / 2 - W / 2) /(W/ 2)   #error in [-1, 1]
     ey = ((y1 + y2) / 2 - H / 2) /(H/ 2)   #error in [-1, 1]
 
-    clamp = lambda v: round(-V_MAX, min(V_MAX, v))   #clamp to [-V_MAX, V_MAX]
+    clamp = lambda v: round(max(-V_MAX, min(V_MAX, v)))   #clamp to [-V_MAX, V_MAX]
     return (0 if abs(ex) < DEADBAND else clamp(KP * ex * 100), 
-            0 if abs(ey) < DEADBAND else clamp(KP * ey * 100))
+            0 if abs(ey) < DEADBAND else clamp(-KP * ey * 100))
 
 class ControllerNode(Node):
+
+    def on_stop(self, msg):
+        self.stop('gui stop')
+        
     def __init__(self):
         super().__init__('controller_node')
         self.session = requests.Session()
         self.session.auth = HTTPDigestAuth(CAMERA_USER, CAMERA_PASSWORD)
         self.last_target = 0.0
         self.moving = False
-        self.create_subscription(Float32MultiArray, 'target_coordinates', self.on_target, 5)
+        self.create_subscription(Float64MultiArray, 'target_coordinates', self.on_target, 5)
         self.create_subscription(Empty, 'ptz/stop', self.on_stop, 5)
         self.create_timer(0.1, self.watchdog)
 

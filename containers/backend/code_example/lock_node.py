@@ -71,7 +71,7 @@ class LockNode(Node):
         self.last_tracks = d
         if not self.lock.is_locked():
             return                       # Acquire owns the camera until we lock
-        frame = self.frames and self.frame_at(d['stamp']) or None
+        frame = self.frame_at(d['stamp']) if self.frames else None
         pos = self.lock.update_cnn(frame, d['tracks']) or self.lock.update_template(frame)
         if pos is None:
             self.pub.publish(Float64MultiArray(data=[]))

@@ -9,16 +9,22 @@ import os
 import threading
 import time
 
+import cv2
+import numpy as np
 import rclpy
 from ament_index_python.packages import get_package_share_directory
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, Response, jsonify, send_from_directory
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from std_msgs.msg import Bool, Empty, Float64MultiArray, Int32, String
 from werkzeug.serving import make_server
 
+from drone_interfaces.msg import PtzFrame
+
 
 PORT = 8080
+VIDEO_FPS = 15      # frames per second sent to the browser (camera gives 50)
+VIDEO_WIDTH = 960   # px; smaller = less CPU and network
 MAX_AGE = 3.0  # s; older than this, the GUI will show "no data" for the camera position and target coordinates
 
 
@@ -29,6 +35,8 @@ class GuiNode(Node):
             super().__init__('gui_node')
             self.tracks, self.position, self.lock_id, self.lock_box = [], None, None, None
             self.recording, self.manual, self.stops = False, False, 0
+            self.frame = None   # newest camera picture (BGR numpy array)
+            self.create_subscription(PtzFrame, 'camera/ptz_frame', self.on_frame, qos_profile_sensor_data)
             self.create_subscription(String, 'detector/tracks', self.on_tracks, 5)
             self.create_subscription(Float64MultiArray, 'camera/position', self.on_position, 5)
             self.create_subscription(Float64MultiArray, 'target_coordinates', self.on_target, 5)
@@ -37,6 +45,27 @@ class GuiNode(Node):
             self.lock_pub = self.create_publisher(Int32, 'lock/command', latched)
             self.stop_pub = self.create_publisher(Empty, 'ptz/stop', 5)
             self.rec_pub = self.create_publisher(Bool, 'recorder/command', 5)
+
+        def on_frame(self, msg):
+            img = msg.image
+            self.frame = np.frombuffer(img.data, np.uint8).reshape(img.height, img.width, 3)
+
+        def jpeg(self):
+            """Newest frame with boxes drawn, as JPEG bytes. None until the first frame."""
+            if self.frame is None:
+                return None
+            f = self.frame.copy()
+            for t in self.tracks:
+                x1, y1, x2, y2 = map(int, t['box'])
+                cv2.rectangle(f, (x1, y1), (x2, y2), (200, 200, 200), 2)
+                cv2.putText(f, f"{t['id']} {t['cls']} {t['conf']:.2f}", (x1, max(y1 - 8, 20)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.9, (200, 200, 200), 2)
+            if self.lock_box:
+                x1, y1, x2, y2 = map(int, self.lock_box)
+                cv2.rectangle(f, (x1, y1), (x2, y2), (0, 255, 0), 4)
+            h, w = f.shape[:2]
+            f = cv2.resize(f, (VIDEO_WIDTH, h * VIDEO_WIDTH // w))
+            return cv2.imencode('.jpg', f, [cv2.IMWRITE_JPEG_QUALITY, 75])[1].tobytes()
 
         def on_tracks(self, msg):
             self.tracks =json.loads(msg.data) ['tracks']
@@ -59,7 +88,7 @@ class GuiNode(Node):
             tracks = self.tracks
             return { 'recording': self.recording, 'file': None, 'manual': self.manual,
                     'stops': self.stops, 'mode': 'track', 'heading': pos,
-                     'targets': tracks[0] if tracks else None, 'others': tracks[1] if len(tracks) > 1 else None, 'threat':None,
+                     'targets': tracks[0] if tracks else None, 'others': tracks[1:], 'threat':None,
                       'lock': { 'id': self.lock_id, 'box': self.lock_box } if self.lock_id is not None else None }
 
 
@@ -69,6 +98,16 @@ def make_app(node):
     @app.route('/')
     def index():
         return send_from_directory(app.static_folder, 'index.html')
+
+    @app.route('/video.mjpg')
+    def video():
+        def frames():
+            while True:
+                jpg = node.jpeg()
+                if jpg is not None:
+                    yield b'--frame\r\nContent-Type: image/jpeg\r\n\r\n' + jpg + b'\r\n'
+                time.sleep(1 / VIDEO_FPS)
+        return Response(frames(), mimetype='multipart/x-mixed-replace; boundary=frame')
 
     @app.route('/state')
     def state():

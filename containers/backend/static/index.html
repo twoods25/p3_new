@@ -34,6 +34,10 @@
   .lvl.on[data-level="1"] { background: #58a6ff; color: #0d1117; }
   .lvl.on[data-level="2"] { background: #f0a030; color: #0d1117; }
   .lvl.on[data-level="3"] { background: #ff6b4a; color: #0d1117; }
+  /* Status: fixed-size box, so the page does not jump when the text changes length */
+  #info  { height: 200px; overflow: auto; margin: 12px 0 0; padding: 10px 12px; background: #161b22;
+           border: 1px solid #2a3240; border-radius: 12px; font: 12px/1.4 monospace; white-space: pre; color: #8b949e; }
+  #error { min-height: 1.4em; margin: 6px 0 0; color: #ff6b4a; }
 </style>
 </head>
 <body>
@@ -42,7 +46,7 @@
   <div id="main">
 
     <div id="left">
-      <div id="video">Video comes in step 5</div>
+      <div id="video"><img src="/video.mjpg" alt="camera" style="width:100%; height:100%; object-fit:contain; border-radius:12px"></div>
       <button id="record">Record</button>
       <button id="manual">Auto</button>
       <button id="stop">Stop camera</button>
@@ -167,7 +171,7 @@ function show(s) {
   setText("tag-width", t ? t.width + " px" : "-");
   setText("others", (s.others || []).map(o => `ID ${o.id} ${o.cls}`).join(", ") || "-");
 
-  setText("info", JSON.stringify(s));
+  setText("info", JSON.stringify(s, null, 2));
   setText("error", s.error || "");
 }
 

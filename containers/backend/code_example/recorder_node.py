@@ -16,7 +16,7 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
-from drone_interfaces.msg import Image
+from drone_interfaces.msg import PtzFrame
 from std_msgs.msg import Bool, Float64MultiArray, String
 
 RECORDINGS = '/app/recordings'

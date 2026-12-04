@@ -36,7 +36,7 @@ class PositionNode(Node):
         except (requests.RequestException, KeyError, ValueError) as e:
             self.get_logger().warning(f'Failed to get camera position: {e}')
             return
-        self.publish(Float64MultiArray(data=[pan, tilt, zoom, (pan + NORTH_OFFSET) % 360, time.time()]))
+        self.pub.publish(Float64MultiArray(data=[pan, tilt, zoom, (pan + NORTH_OFFSET) % 360, time.time()]))
 
 
 def main(args=None):
