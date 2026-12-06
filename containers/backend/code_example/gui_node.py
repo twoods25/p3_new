@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 import rclpy
 from ament_index_python.packages import get_package_share_directory
-from flask import Flask, Response, jsonify, send_from_directory
+from flask import Flask, Response, jsonify, request, send_from_directory
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from std_msgs.msg import Bool, Empty, Float64MultiArray, Int32, String
@@ -46,6 +46,9 @@ class GuiNode(Node):
             self.lock_pub = self.create_publisher(Int32, 'lock/command', latched)
             self.stop_pub = self.create_publisher(Empty, 'ptz/stop', 5)
             self.rec_pub = self.create_publisher(Bool, 'recorder/command', 5)
+            self.sweep = None
+            self.create_subscription(String, 'sweep/state', self.on_sweep_state, 5)
+            self.sweep_pub = self.create_publisher(String, 'sweep/config', 5)
 
         def on_frame(self, msg):
             img = msg.image
@@ -84,6 +87,9 @@ class GuiNode(Node):
 
         def on_recording_state(self, msg):
             self.recording = msg.data
+
+        def on_sweep_state(self, msg):
+            self.sweep = json.loads(msg.data)
 
         def state(self):
             pos = self.position
@@ -149,6 +155,18 @@ def make_app(node):
         node.lock_id = node.lock_box = None
         node.lock_pub.publish(Int32(data=-1))
         return jsonify(node.state())
+
+    @app.route('/sweep', methods=['POST'])
+    def sweep_toggle():
+        on = not (node.sweep or {}).get('enabled', True)
+        node.sweep_pub.publish(String(data=json.dumps({'enabled': on})))
+        return jsonify(node.state())
+
+    @app.route('/sweep/config', methods=['POST'])
+    def sweep_config():
+        node.sweep_pub.publish(String(data=json.dumps(request.get_json())))
+        return jsonify(node.state())
+
 
     return app
 

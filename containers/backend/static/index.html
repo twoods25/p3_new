@@ -34,6 +34,10 @@
   .lvl.on[data-level="1"] { background: #58a6ff; color: #0d1117; }
   .lvl.on[data-level="2"] { background: #f0a030; color: #0d1117; }
   .lvl.on[data-level="3"] { background: #ff6b4a; color: #0d1117; }
+
+  .lockbtn.on, #sweep.on { background: #2e7d32; border-color: #2e7d32; color: white; }
+  #sweep-form input { width: 80px; background: #0d1117; color: #e6edf3; border: 1px solid #444;  border-radius: 6px; padding: 4px; }
+
   /* Status: fixed-size box, so the page does not jump when the text changes length */
   #info  { height: 200px; overflow: auto; margin: 12px 0 0; padding: 10px 12px; background: #161b22;
            border: 1px solid #2a3240; border-radius: 12px; font: 12px/1.4 monospace; white-space: pre; color: #8b949e; }
@@ -95,6 +99,26 @@
         <div class="row"><span>Confidence</span><span id="tag-conf">-</span></div>
         <div class="row"><span>Width</span><span id="tag-width">-</span></div>
         <div class="row"><span>Others</span><span id="others">-</span></div>
+      </section>
+
+      <section class="card">
+        <h2>Lock</h2>
+        <div id="tracks">No targets</div>
+      </section>
+
+      <section class="card">
+        <h2>Sweep</h2>
+        <button id="sweep">Sweep: -</button>
+        <div class="row"><span>Status</span><span id="sweep-status">-</span></div>
+        <form id="sweep-form">
+          <label class="row">Center °  <input name="pan_center" type="number"></label>
+          <label class="row">Width °   <input name="pan_width"  type="number"></label>
+          <label class="row">Speed     <input name="pan_speed"  type="number" min="1" max="100"></label>
+          <label class="row">Tilt min  <input name="tilt_min"   type="number"></label>
+          <label class="row">Tilt max  <input name="tilt_max"   type="number"></label>
+          <label class="row">Tilt step <input name="tilt_step"  type="number"></label>
+          <button type="submit">Apply</button>
+        </form>
       </section>
 
     </aside>

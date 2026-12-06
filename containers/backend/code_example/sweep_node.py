@@ -1,8 +1,7 @@
 """sweep_node: sweeps the sky with the camera until the detector sees something.
 
 Sweeps one tilt row at a time, from tilt_min to tilt_max in tilt_step steps.
-Full pan range (360 deg) = turn in circles, one turn per row; smaller range = back and forth,
-one pass per row. Holds while the detector reports tracks or lock_node tracks a target,
+pan_width 360 = {"pan_center": 180, "pan_width": 60} Holds while the detector reports tracks or lock_node tracks a target,
 resumes after RESUME_AFTER seconds with neither.
 
 Settings are ROS parameters, changeable live by `ros2 param set` or from the GUI.
@@ -32,8 +31,8 @@ RESUME_AFTER = 3.0  #Seconds with nothing seen before sweeping again
 DEFAULTS = {
     'enabled': True,
     'pan_speed': 30.0,      # 1..100
-    'pan_min': -90.0,      # degrees, camera's raw pan
-    'pan_max': 90.0,
+    'pan_center': 0.0,      # compass degrees to sweep around, 0 = N, 90 = E
+    'pan_width': 180.0,     # total sweep width in degrees, 360 = full circles
     'tilt_min': 10.0,       # degrees, camera's raw tilt
     'tilt_max': 50.0,
     'tilt_step': 20.0,
@@ -58,7 +57,7 @@ class SweepNode(Node):
         for name, value in DEFAULTS.items():
             self.declare_parameter(name, value)
 
-        self.pan = self.tilt = None   # latest camera pose, degrees
+        self.pan = self.tilt = self.heading = None  # latest camera pose, degrees
         self.pos_stamp = 0.0
         self.prev_pan = None
         self.turned = 0.0             # degrees panned on the current row (full-circle mode)
@@ -104,8 +103,8 @@ class SweepNode(Node):
 
     # ---------------------------------------------------------------- inputs
     def on_position(self, msg):
-        self.pan, self.tilt, self.pos_stamp = msg.data[0], msg.data[1], msg.data[4]
-
+        self.pan, self.tilt, self.heading, self.pos_stamp = msg.data[0], msg.data[1], msg.data[3], msg.data[4]
+    
     def on_tracks(self, msg):
         try:
             tracks = json.loads(msg.data)['tracks']
@@ -130,6 +129,10 @@ class SweepNode(Node):
             self.get_logger().info(f'stopped sweep: {why}')
 
     # ---------------------------------------------------------------- sweep
+    def offset(self):
+        """Degrees the camera is from pan_center, -180..180 (negative = left of center)."""
+        return pan_delta(self.p('pan_center'), self.heading)
+    
     def tick(self):
         if self.pan is not None and time.time() - self.pos_stamp > 1.0:
             self.halt('no camera position')
@@ -143,7 +146,7 @@ class SweepNode(Node):
                 return
             self.sweeping = True
             self.prev_pan, self.turned = self.pan, 0.0
-            self.direction = 1 if self.pan < self.p('pan_max') else -1
+            self.direction = 1 if self.offset() < self.p('pan_width') / 2 else -1
             self.get_logger().info(f'sweeping, row {self.row}')
 
         rows = self.rows()
@@ -154,12 +157,13 @@ class SweepNode(Node):
             self.prev_pan = self.pan
             return
 
-        if self.p('pan_max') - self.p('pan_min') >= 360.0: #full 360 range = circles, otherwise back and forth between pan_min/pan_max
+        half = self.p('pan_width') / 2
+        if self.p('pan_width') >= 360.0:                       # full circles
             self.turned += abs(pan_delta(self.prev_pan, self.pan))
             if self.turned >= 360.0:
                 self.next_row(rows)
-        elif (self.direction > 0 and self.pan >= self.p('pan_max')) or \
-             (self.direction < 0 and self.pan <= self.p('pan_min')):  # back and forth
+        elif (self.direction > 0 and self.offset() >= half) or \
+            (self.direction < 0 and self.offset() <= -half):  # back and forth around pan_center
             self.direction = -self.direction
             self.next_row(rows)
         self.prev_pan = self.pan
