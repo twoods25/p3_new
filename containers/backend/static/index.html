@@ -38,6 +38,11 @@
   .lockbtn.on, #sweep.on { background: #2e7d32; border-color: #2e7d32; color: white; }
   #sweep-form input { width: 80px; background: #0d1117; color: #e6edf3; border: 1px solid #444;  border-radius: 6px; padding: 4px; }
 
+  /* Status: fixed-size box, so the page does not jump when the text changes length */
+  #info  { height: 200px; overflow: auto; margin: 12px 0 0; padding: 10px 12px; background: #161b22;
+           border: 1px solid #2a3240; border-radius: 12px; font: 12px/1.4 monospace; white-space: pre; color: #8b949e; }
+  #error { min-height: 1.4em; margin: 6px 0 0; color: #ff6b4a; }
+  #video img { cursor: crosshair; }
 </style>
 </head>
 <body>
@@ -46,10 +51,11 @@
   <div id="main">
 
     <div id="left">
-      <div id="video">Video comes in step 5</div>
+      <div id="video"><img src="/video.mjpg" alt="camera" style="width:100%; height:100%; object-fit:contain; border-radius:12px"></div>
       <button id="record">Record</button>
       <button id="manual">Auto</button>
       <button id="stop">Stop camera</button>
+      <button id="unlock">Unlock</button>
       <p id="info"></p>
       <p id="error"></p>
     </div>
@@ -98,7 +104,6 @@
       <section class="card">
         <h2>Lock</h2>
         <div id="tracks">No targets</div>
-        <button id="unlock">Release</button>
       </section>
 
       <section class="card">
@@ -151,7 +156,10 @@ function compassName(deg) {
 }
 
 // The page only shows what the server says; the state itself lives in Python.
+let last = null;   // newest state, so a click can look up the boxes
+
 function show(s) {
+  last = s;
   const rec = document.getElementById("record");
   rec.textContent = s.recording ? "Stop recording" : "Record";
   rec.classList.toggle("on", s.recording);
@@ -185,20 +193,34 @@ function show(s) {
   });
 
   // Tag: the followed target, or "-" when nothing is tracked.
-  const t = s.target;
+  const t = s.targets;
   setText("tag-id",    t ? "ID " + t.id : "-");
   setText("tag-cls",   t ? t.cls : "-");
   setText("tag-conf",  t ? t.conf.toFixed(2) : "-");
   setText("tag-width", t ? t.width + " px" : "-");
   setText("others", (s.others || []).map(o => `ID ${o.id} ${o.cls}`).join(", ") || "-");
 
-  setText("info", JSON.stringify(s));
+  setText("info", JSON.stringify(s, null, 2));
   setText("error", s.error || "");
 }
 
 document.getElementById("record").onclick = () => send("/record");
 document.getElementById("manual").onclick = () => send("/manual");
 document.getElementById("stop").onclick = () => send("/stop");
+document.getElementById("unlock").onclick = () => send("/unlock");
+
+// Click a box in the video to lock on it. The video is scaled down, the boxes are in camera pixels.
+document.querySelector("#video img").onclick = (ev) => {
+  if (!last || !last.frame_size) return;
+  const img = ev.target, [W, H] = last.frame_size;
+  const x = ev.offsetX / img.clientWidth * W, y = ev.offsetY / img.clientHeight * H;
+  const area = t => (t.box[2] - t.box[0]) * (t.box[3] - t.box[1]);
+  const hits = (last.tracks || []).filter(t =>
+    x >= t.box[0] && x <= t.box[2] && y >= t.box[1] && y <= t.box[3]);
+  if (!hits.length) { setText("error", "No box there"); return; }
+  hits.sort((a, b) => area(a) - area(b));   // boxes inside each other: take the smallest
+  send("/lock/" + hits[0].id);
+};
 
 update();                    // show the state when the page opens
 setInterval(update, 200);    // and again every 200 ms

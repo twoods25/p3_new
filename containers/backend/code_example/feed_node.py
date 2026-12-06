@@ -106,7 +106,7 @@ class FeedNode(Node):
         try:
             root = etree.fromstring(raw)
         except Exception as e:
-            self.get_logger().warn(f"unparsable metadata doc: {e!r}", throttle_duration_sec=5.0)
+            self.get_logger().warning(f"unparsable metadata doc: {e!r}", throttle_duration_sec=5.0)
             return
         pt = root.find(".//tt:Position/tt:PanTilt", NS)
         zm = root.find(".//tt:Position/tt:Zoom", NS)
