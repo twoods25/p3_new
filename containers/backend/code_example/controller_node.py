@@ -19,6 +19,8 @@ from requests.auth import HTTPDigestAuth
 from rclpy.node import Node
 from std_msgs.msg import Empty, Float64MultiArray
 
+from std_msgs.msg import Empty, Float32MultiArray
+from rclpy.executors import ExternalShutdownException
 from code_example.credentials import (CAMERA_IP, CAMERA_USER, CAMERA_PASSWORD, V_MAX, FRAME_WIDTH as W, FRAME_HEIGHT as H)
 from code_example.pidClass import AxisPID
 
@@ -26,8 +28,6 @@ from code_example.pidClass import AxisPID
 SPEED = 60      #PID output 1.0 -> this speed (old TRACK_SPEED); V_MAX still caps it
 TIMEOUT = 2.0   #seconds without any target message before stopping (lock_node itself stops us after 1.5 s)
 ZOOM_SEARCH = -10  #slow zoom out while lock_node searches for a lost target (-100..100)
-
-
 
 
 class ControllerNode(Node):
@@ -42,6 +42,7 @@ class ControllerNode(Node):
         self.session = requests.Session()
         self.session.auth = HTTPDigestAuth(CAMERA_USER, CAMERA_PASSWORD)
         self.last_target = 0.0
+        self.last_sweep = 0.0
         self.moving = False
         self.zooming = 0
         self.pan_pid, self.tilt_pid = AxisPID(), AxisPID()
@@ -49,6 +50,7 @@ class ControllerNode(Node):
         self.create_subscription(Float64MultiArray, 'target_coordinates', self.on_target, 5)
         self.create_subscription(Empty, 'ptz/stop', self.on_stop, 5)
         self.create_timer(0.1, self.watchdog)
+        self.create_subscription(Float32MultiArray, 'ptz/sweep', self.on_sweep, 5)
 
     def on_target(self, msg):
         if not msg.data:   #empty array means lost target: lock_node is searching
@@ -76,8 +78,9 @@ class ControllerNode(Node):
         self.last_stamp = None
                   
     def watchdog(self):
-        if self.moving and time.time() - self.last_target > TIMEOUT:
-            self.stop(f'no target for {TIMEOUT} s')
+        last = max(self.last_target, self.last_sweep)
+        if self.moving and time.time() - last > TIMEOUT:
+            self.stop('no target or sweep for 1 Second')
 
     def stop(self, why):
         if self.moving or why == 'gui stop': #gui stop always goes out the rest only if moving
@@ -100,16 +103,23 @@ class ControllerNode(Node):
             self.zooming = speed
         except requests.exceptions.RequestException as e:
             self.get_logger().warning(f'PTZ zoom failed: {e}', throttle_duration_sec=2.0)
+    def on_sweep(self, msg):
+        if time.time() - self.last_target < TIMEOUT:
+            return  #ignore sweep commands while tracking a target
+        self.last_sweep = time.time()
+        self.send(msg.data[0], msg.data[1])
 
 def main(args=None):
     rclpy.init(args=args)
     node = ControllerNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
-    node.destroy_node()
-    rclpy.try_shutdown() 
+    finally:
+        node.send(0, 0)          # always stop the camera on exit
+        node.destroy_node()
+        rclpy.try_shutdown() 
     
 if __name__ == '__main__':
     main()
