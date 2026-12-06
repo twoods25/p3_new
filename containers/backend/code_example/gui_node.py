@@ -11,7 +11,7 @@ import time
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, Empty, Float64MultiArray, Int32, String
@@ -37,6 +37,9 @@ class GuiNode(Node):
             self.lock_pub = self.create_publisher(Int32, 'lock/command', latched)
             self.stop_pub = self.create_publisher(Empty, 'ptz/stop', 5)
             self.rec_pub = self.create_publisher(Bool, 'recorder/command', 5)
+            self.sweep = None
+            self.create_subscription(String, 'sweep/state', self.on_sweep_state, 5)
+            self.sweep_pub = self.create_publisher(String, 'sweep/config', 5)
 
         def on_tracks(self, msg):
             self.tracks =json.loads(msg.data) ['tracks']
@@ -51,16 +54,19 @@ class GuiNode(Node):
         def on_recording_state(self, msg):
             self.recording = msg.data
 
+        def on_sweep_state(self, msg):
+            self.sweep = json.loads(msg.data)
+
         def state(self):
             pos = self.position
             if pos and time.time() - pos['timestamp'] > MAX_AGE:
                 pos = None
 
             tracks = self.tracks
-            return { 'recording': self.recording, 'file': None, 'manual': self.manual,
-                    'stops': self.stops, 'mode': 'track', 'heading': pos,
-                     'targets': tracks[0] if tracks else None, 'others': tracks[1] if len(tracks) > 1 else None, 'threat':None,
-                      'lock': { 'id': self.lock_id, 'box': self.lock_box } if self.lock_id is not None else None }
+            return { 'recording': self.recording, 'sweep': self.sweep, 'file': None, 'manual': self.manual,
+                     'stops': self.stops, 'mode': 'track', 'heading': pos,
+                     'targets': tracks[0] if tracks else None, 'others': tracks[1] if len(tracks) > 1 else None, 'threat': None,
+                     'lock': { 'id': self.lock_id, 'box': self.lock_box } if self.lock_id is not None else None }
 
 
 def make_app(node):
@@ -103,6 +109,18 @@ def make_app(node):
         node.lock_id = node.lock_box = None
         node.lock_pub.publish(Int32(data=-1))
         return jsonify(node.state())
+
+    @app.route('/sweep', methods=['POST'])
+    def sweep_toggle():
+        on = not (node.sweep or {}).get('enabled', True)
+        node.sweep_pub.publish(String(data=json.dumps({'enabled': on})))
+        return jsonify(node.state())
+
+    @app.route('/sweep/config', methods=['POST'])
+    def sweep_config():
+        node.sweep_pub.publish(String(data=json.dumps(request.get_json())))
+        return jsonify(node.state())
+
 
     return app
 
