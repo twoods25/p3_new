@@ -2,7 +2,7 @@
 
 Subscribes
   recorder/command   (std_msgs/Bool)   True = start a new recording, False = stop
-  camera/image_raw, detector/tracks, target_coordinates
+  camera/ptz_frame  (drone_interfaces/PtzFrame)   PTZ frame, buffered by stamp
 Publishes
   recorder/state     (std_msgs/Bool)   True while recording
 Files: RECORDINGS/<date_time>.mp4 and .json (one row per frame: stamps, best box, locked box)
@@ -16,11 +16,11 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
-from sensor_msgs.msg import Image
+from drone_interfaces.msg import PtzFrame
 from std_msgs.msg import Bool, Float64MultiArray, String
 
 RECORDINGS = '/app/recordings'
-FPS = 25   # = camera_node's publish rate
+FPS = 50   # = feed_node's rate; wrong value will make the video play too fast or too slow, but won't affect the log
 
 
 class RecorderNode(Node):
@@ -31,7 +31,7 @@ class RecorderNode(Node):
         self.tracks = {'det_id': 0, 'stamp': 0.0, 'tracks': []}
         self.target = []
         qos = QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
-        self.create_subscription(Image, 'camera/ptz_frame', self.on_image, qos)
+        self.create_subscription(PtzFrame, 'camera/ptz_frame', self.on_image, qos)
         self.create_subscription(String, 'detector/tracks', lambda m: setattr(self, 'tracks', json.loads(m.data)), 5)
         self.create_subscription(Float64MultiArray, 'target_coordinates', lambda m: setattr(self, 'target', list(m.data)), 5)
         self.create_subscription(Bool, 'recorder/command', self.on_command, 5)
@@ -50,10 +50,11 @@ class RecorderNode(Node):
     def on_image(self, msg):
         if self.log is None:
             return
-        frame = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3)
+        img = msg.image
+        frame = np.frombuffer(img.data, dtype=np.uint8).reshape((img.height, img.width, 3))
         if self.writer is None:   # made on the first frame, when the size is known
             self.writer = cv2.VideoWriter(self.path + '.mp4', cv2.VideoWriter_fourcc(*'mp4v'),
-                                          FPS, (msg.width, msg.height))
+                                          FPS, (img.width, img.height))
         self.writer.write(frame)
         self.frames += 1
         t = self.tracks
