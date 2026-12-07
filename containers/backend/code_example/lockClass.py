@@ -17,6 +17,8 @@ LOCK_COAST = 4.0         # s the template may follow without YOLO
 LOCK_MATCH_MIN = 0.55    # lowest match score (0..1) that counts as the target
 LOCK_TMPL_UPDATE = 0.7   # match so good that we refresh the template
 LOCK_SEARCH_PX = 120     # px, smallest search radius
+SEARCH_RADIUS = 0.6      # x image width: how far a track may be while lock_node searches (lost target)
+EDGE_MARGIN = 6          # px: while searching, boxes touching the image edge are skipped (often half/false)
 
 
 # shortcut: no thread lock, safe because rclpy.spin runs one callback at a time; add one back for a MultiThreadedExecutor
@@ -29,6 +31,7 @@ class TargetLock:
         if template is None:
             return False
         self.track_id, self.cls, self.box, self.template = track_id, cls, tuple(box), template
+        self.height, self.width = frame.shape[:2]   # kept: update_cnn needs them, also when a detection has no frame
         self.last_cnn = time.time()
         return True
 
@@ -40,21 +43,24 @@ class TargetLock:
         return self.template is not None
 
     # ---------------------------------------------------------------- YOLO step
-    def update_cnn(self, frame, tracks):
-        if frame is None or not self.is_locked():
+    def update_cnn(self, frame, tracks, search=False):
+        """search=True: target lost, look wider (SEARCH_RADIUS) and skip boxes on the image edge."""
+        if not self.is_locked():
             return None
         hit = next((t for t in tracks if t['id'] == self.track_id), None)
         if hit is None:                        # id changed -> nearest track inside the circle
             ox, oy = self._centre(self.box)
-            radius = LOCK_RADIUS * frame.shape[1]
-            near = [(math.dist((ox, oy), self._centre(t['box'])), i) for i, t in enumerate(tracks)]
+            radius = (SEARCH_RADIUS if search else LOCK_RADIUS) * self.width
+            near = [(math.dist((ox, oy), self._centre(t['box'])), i) for i, t in enumerate(tracks)
+                    if t['cls'] == self.cls and not (search and self._on_edge(t['box']))] #never jump to a different class, even if it is closer.
             near = [n for n in near if n[0] < radius]
             hit = tracks[min(near)[1]] if near else None
         if hit is None:
             return None
         self.track_id, self.cls, self.box = hit['id'], hit['cls'], tuple(hit['box'])
         self.last_cnn = time.time()
-        self._refresh_template(frame)
+        if frame is not None:
+            self._refresh_template(frame)
         return self.box
 
     # ---------------------------------------------------------------- template step
@@ -86,6 +92,11 @@ class TargetLock:
         new = self._cut(frame, self.box)
         if new is not None:
             self.template = new
+
+    def _on_edge(self, box):
+        x1, y1, x2, y2 = box
+        m = EDGE_MARGIN
+        return x1 <= m or y1 <= m or x2 >= self.width - m or y2 >= self.height - m
 
     @staticmethod
     def _centre(box):

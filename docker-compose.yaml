@@ -39,6 +39,7 @@ services:
     volumes:
       - ./fastdds_shm.xml:/etc/fastdds_shm.xml:ro
       - ./models:/app/models
+      - ./recordings:/app/recordings   # recorder_node writes here; the container user can't create folders in /app
       - /tmp/.X11-unix:/tmp/.X11-unix
       - /mnt/wslg:/mnt/wslg
     user: "${UID}:${GID}"

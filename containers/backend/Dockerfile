@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     
 # GPU wheels by default. For CPU-only build with:
 #   docker compose build --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cu126/ for nvidea gpu, or
-ARG TORCH_INDEX=https://download.pytorch.org/whl/cu126/
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cu128/
 RUN pip install torch torchvision --index-url ${TORCH_INDEX}
 COPY requirements.txt /app/requirements.txt
 # --ignore-installed for typing_extensions: Ubuntu installed it with apt, and pip

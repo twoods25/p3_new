@@ -97,3 +97,6 @@ Desktop.ini
 data/
 datasets/
 bags/
+
+# recorder_node output (videos are large, keep them out of git)
+recordings/
