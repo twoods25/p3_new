@@ -29,6 +29,7 @@ setup(
             'controller_node = code_example.controller_node:main',
             'gui_node = code_example.gui_node:main',
             'recorder_node = code_example.recorder_node:main',
+            'sweep_node = code_example.sweep_node:main',
         ],
     },
 )

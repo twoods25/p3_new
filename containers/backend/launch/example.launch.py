@@ -45,4 +45,10 @@ def generate_launch_description():
             name='recorder_node',
             output='screen'
         ),
+        Node(
+            package='code_example',
+            executable='sweep_node',
+            name='sweep_node',
+            output='screen'
+        ),
     ])

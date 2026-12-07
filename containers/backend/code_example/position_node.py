@@ -34,9 +34,9 @@ class PositionNode(Node):
             v = dict(p.split('=', 1) for p in r.text.splitlines() if '=' in p)
             pan, tilt, zoom = float(v['pan']), float(v['tilt']), float(v['zoom'])
         except (requests.RequestException, KeyError, ValueError) as e:
-            self.get_logger().warn(f'Failed to get camera position: {e}')
+            self.get_logger().warning(f'Failed to get camera position: {e}')
             return
-        self.publish(Float64MultiArray(data=[pan, tilt, zoom, (pan + NORTH_OFFSET) % 360, time.time()]))
+        self.pub.publish(Float64MultiArray(data=[pan, tilt, zoom, (pan + NORTH_OFFSET) % 360, time.time()]))
 
 
 def main(args=None):
