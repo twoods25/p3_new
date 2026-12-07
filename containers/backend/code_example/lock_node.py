@@ -9,6 +9,7 @@ Publishes
       [x1, y1, x2, y2, det_id, stamp], or [] when the target is lost
 """
 import json
+import math
 import time
 
 import numpy as np
@@ -23,7 +24,7 @@ from code_example.lockClass import TargetLock
 # Constants
 MAX_AGE = 0.6        # seconds, max age of a frame to be used for tracking
 STAMP_TOL = 0.005     # seconds, max difference between frame and tracks stamp to be considered the same frame
-LOST_CONTINUE = 1.5   # s: target gone -> publish nothing, the controller keeps its last speed (as ptz_control.py)
+LOST_CONTINUE = 1.5   # s: target gone -> follow the Kalman's path
 SEARCH_TIME = 10.0    # s after the last sighting: give up and release the lock
 
 
@@ -32,6 +33,7 @@ class LockNode(Node):
         super().__init__('lock_node')
         self.lock = TargetLock()
         self.frames = {}          # stamp (s) -> BGR frame
+        self.poses = {}           # stamp (s) -> (pan, tilt, zoom)
         self.last_tracks = None   # latest detector/tracks message as a dict
 
         self.create_subscription(PtzFrame, 'camera/ptz_frame', self.on_image, qos_profile_sensor_data)
@@ -48,8 +50,9 @@ class LockNode(Node):
         img = msg.image
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         self.frames[stamp] = np.frombuffer(img.data, dtype=np.uint8).reshape((img.height, img.width, 3))
+        self.poses[stamp] = (msg.pan, msg.tilt, msg.zoom)
         for s in [s for s in self.frames if s < stamp - MAX_AGE]:
-            del self.frames[s]
+            del self.frames[s], self.poses[s]
 
     def frame_at(self, stamp):
         """The buffered frame YOLO ran on, or None. Raises ValueError if the buffer is empty."""
@@ -79,26 +82,33 @@ class LockNode(Node):
         if not self.lock.is_locked():
             return                       # Acquire owns the camera until we lock
         frame = self.frame_at(d['stamp']) if self.frames else None
-        pos = self.lock.update_cnn(frame, d['tracks'], search=self.searching)
+        s = min(self.poses, key=lambda s: abs(s - d['stamp']), default=None)   # pose of the frame YOLO ran on
+        ok = s is not None and abs(s - d['stamp']) <= STAMP_TOL and all(map(math.isfinite, self.poses[s]))
+        view = (d['stamp'], *self.poses[s]) if ok else None
+        pos = self.lock.update_cnn(frame, d['tracks'], search=self.searching, view=view)
         if pos is None and not self.searching:   # template is useless while zooming out (scale changes)
             pos = self.lock.update_template(frame)
         if pos is None:
-            self.on_missing(time.time() - self.last_seen)
+            self.on_missing(time.time() - self.last_seen, d, view)
             return
         if self.searching:
             self.get_logger().info('found again')
         self.last_seen, self.searching = time.time(), False
-        x1, y1, x2, y2 = pos
-        self.pub.publish(Float64MultiArray(
-            data=[float(x1), float(y1), float(x2), float(y2), float(d['det_id']), float(d['stamp'])]))
+        self.publish(self.lock.follow(view), d)
+
+    def publish(self, box, d):
+        self.pub.publish(Float64MultiArray(data=[float(v) for v in box] + [float(d['det_id']), float(d['stamp'])]))
 
 
-    def on_missing(self, gone):
+    def on_missing(self, gone, d, view):
         """Target not found in this detection. gone = seconds since the last sighting."""
         if gone < LOST_CONTINUE:
-            return                                    # publish nothing: the camera keeps going
+            if self.lock.kf and view:
+                self.publish(self.lock.predict(view), d)
+            return
         if not self.searching:
             self.searching = True
+            self.lock.kf = None                       # an old speed is a guess; start over when found
             self.get_logger().info('lost: searching')
             self.pub.publish(Float64MultiArray(data=[]))   # controller: stop pan/tilt, zoom slowly out
         if gone > SEARCH_TIME:

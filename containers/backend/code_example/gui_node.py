@@ -59,14 +59,16 @@ class GuiNode(Node):
             if self.frame is None:
                 return None
             f = self.frame.copy()
-            for t in self.tracks:
+            for t in self.tracks:                    # not locked targets: blue (BGR), the id only while nothing is locked
                 x1, y1, x2, y2 = map(int, t['box'])
-                cv2.rectangle(f, (x1, y1), (x2, y2), (200, 200, 200), 2)
-                cv2.putText(f, f"{t['id']} {t['cls']} {t['conf']:.2f}", (x1, max(y1 - 8, 20)),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.9, (200, 200, 200), 2)
+                cv2.rectangle(f, (x1, y1), (x2, y2), (255, 0, 0), 2)
+                if not self.lock_box:
+                    cv2.putText(f, f"{t['id']} {t['cls']} {t['conf']:.2f}", (x1, max(y1 - 8, 20)),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 0, 0), 2)
             if self.lock_box:
                 x1, y1, x2, y2 = map(int, self.lock_box)
                 cv2.rectangle(f, (x1, y1), (x2, y2), (0, 255, 0), 4)
+                cv2.putText(f, f"ID {self.lock_id}", (x1, max(y1 - 8, 20)), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 255, 0), 2)   # the id that was clicked: stays while locked
             h, w = f.shape[:2]
             f = cv2.resize(f, (VIDEO_WIDTH, h * VIDEO_WIDTH // w))
             return cv2.imencode('.jpg', f, [cv2.IMWRITE_JPEG_QUALITY, 75])[1].tobytes()

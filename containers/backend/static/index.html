@@ -209,7 +209,7 @@ function show(s) {
 
   // Tag: the followed target, or "-" when nothing is tracked.
   const t = s.targets;
-  setText("tag-id",    t ? "ID " + t.id : "-");
+  setText("tag-id",    s.lock ? "ID " + s.lock.id : t ? "ID " + t.id : "-");   // locked: the green box's id
   setText("tag-cls",   t ? t.cls : "-");
   setText("tag-conf",  t ? t.conf.toFixed(2) : "-");
   setText("tag-width", t ? t.width + " px" : "-");

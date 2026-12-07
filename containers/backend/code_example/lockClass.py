@@ -10,6 +10,8 @@ import time
 
 import cv2
 
+from code_example.kalmanClass import AngleKalman, hfov
+
 TEMPLATE_SCALE = 1.5     # template is 1.5x the box, so it includes some background
 TEMPLATE_MIN = 24        # px, smallest template side
 LOCK_RADIUS = 0.15       # x image width: how far a new id may be and still count as our target
@@ -18,6 +20,7 @@ LOCK_MATCH_MIN = 0.55    # lowest match score (0..1) that counts as the target
 LOCK_TMPL_UPDATE = 0.7   # match so good that we refresh the template
 LOCK_SEARCH_PX = 120     # px, smallest search radius
 SEARCH_RADIUS = 0.6      # x image width: how far a track may be while lock_node searches (lost target)
+LOCK_DEG, LOCK_DEG_S = 0.5, 10.0   # deg + deg/s x time gone: how far a new id may be from the Kalman
 EDGE_MARGIN = 6          # px: while searching, boxes touching the image edge are skipped (often half/false)
 
 
@@ -33,17 +36,19 @@ class TargetLock:
         self.track_id, self.cls, self.box, self.template = track_id, cls, tuple(box), template
         self.height, self.width = frame.shape[:2]   # kept: update_cnn needs them, also when a detection has no frame
         self.last_cnn = time.time()
+        self.kf = None
         return True
 
     def release(self):
         self.track_id = self.cls = self.box = self.template = None
         self.last_cnn = 0.0
+        self.kf = None
 
     def is_locked(self):
         return self.template is not None
 
     # ---------------------------------------------------------------- YOLO step
-    def update_cnn(self, frame, tracks, search=False):
+    def update_cnn(self, frame, tracks, search=False, view=None):
         """search=True: target lost, look wider (SEARCH_RADIUS) and skip boxes on the image edge."""
         if not self.is_locked():
             return None
@@ -54,6 +59,11 @@ class TargetLock:
             near = [(math.dist((ox, oy), self._centre(t['box'])), i) for i, t in enumerate(tracks)
                     if t['cls'] == self.cls and not (search and self._on_edge(t['box']))] #never jump to a different class, even if it is closer.
             near = [n for n in near if n[0] < radius]
+            if self.kf and view and not search:   # in degrees around the Kalman instead: camera motion removed
+                kp, kt = self.kf.ahead(view[0] - self.kf.t)
+                near = [(math.hypot((p - kp + 180) % 360 - 180, t - kt), i) for i in range(len(tracks))
+                        for p, t in [self._angle(tracks[i]['box'], view)] if tracks[i]['cls'] == self.cls]
+                near = [n for n in near if n[0] < LOCK_DEG + LOCK_DEG_S * (view[0] - self.kf.t)]
             hit = tracks[min(near)[1]] if near else None
         if hit is None:
             return None
@@ -62,6 +72,33 @@ class TargetLock:
         if frame is not None:
             self._refresh_template(frame)
         return self.box
+
+    # ---------------------------------------------------------------- Kalman in pan/tilt degrees
+    def follow(self, view):
+        """Feed the box to the Kalman; returns the filtered box (the plain box without a pose)."""
+        if not view:
+            return self.box
+        p, t = self._angle(self.box, view)
+        if self.kf is None:
+            self.kf = AngleKalman(p, t, view[0])
+        else:
+            self.kf.step(view[0], p, t)
+        return self.predict(view)
+
+    def predict(self, view):
+        """The box where the Kalman puts the target at this frame's time."""
+        stamp, pan, tilt, zoom = view
+        ppd = self.width / hfov(zoom)
+        kp, kt = self.kf.ahead(stamp - self.kf.t)
+        cx, cy = self.width / 2 + ((kp - pan + 180) % 360 - 180) * ppd, self.height / 2 - (kt - tilt) * ppd
+        hw, hh = (self.box[2] - self.box[0]) / 2, (self.box[3] - self.box[1]) / 2
+        return (cx - hw, cy - hh, cx + hw, cy + hh)
+
+    def _angle(self, box, view):
+        _, pan, tilt, zoom = view
+        ppd = self.width / hfov(zoom)
+        cx, cy = self._centre(box)
+        return pan + (cx - self.width / 2) / ppd, tilt - (cy - self.height / 2) / ppd
 
     # ---------------------------------------------------------------- template step
     def update_template(self, frame):
