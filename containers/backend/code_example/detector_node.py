@@ -10,6 +10,7 @@ Publishes
 
 import json
 import os
+import time
 import numpy as np
 import rclpy
 from rclpy.node import Node
@@ -34,19 +35,22 @@ class DetectorNode(Node):
         self.model = YOLO(str(engine), task='detect') if engine.exists() else YOLO(MODEL)
         self.det_id = 0
         qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
-        self.create_subscription(PtzFrame, 'camera/ptz_frame', self.on_image, qos)
+        self.create_subscription(PtzFrame, 'camera/ptz_frame_test', self.on_image, qos)
         self.pub = self.create_publisher(String, 'detector/tracks', 5)
         self.get_logger().info(f'detector ready: {MODEL}')
 
     def on_image(self, msg: PtzFrame):
         img = msg.image
         frame = np.frombuffer(img.data, np.uint8).reshape(img.height, img.width, 3)
+        # in on_image, around the track call:
+        t0 = time.perf_counter()
         result = self.model.track(frame, persist=True, conf=DEFAULT_CONFIDENCE,
-                                  imgsz=IMGSZ, #half=HALF, 
-                                  verbose=False)[0]
+                                  imgsz=IMGSZ, verbose=False)[0]
+        proc_ms = (time.perf_counter() - t0) * 1000
         self.det_id += 1
         out = {'det_id': self.det_id,
                'stamp': img.header.stamp.sec + img.header.stamp.nanosec * 1e-9,
+               'proc_ms': round(proc_ms, 2),
                'tracks': tracks_of(result)}
         self.pub.publish(String(data=json.dumps(out)))
 
