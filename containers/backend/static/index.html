@@ -133,7 +133,22 @@ async function send(path) {
   } catch (e) {
     document.getElementById("error").textContent = "No answer from the server";
   }
+} 
+
+// Same as send(), but with a JSON body (used by the sweep form).
+async function sendJson(path, data) {
+  try {
+    const answer = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    show(await answer.json());
+  } catch (e) {
+    document.getElementById("error").textContent = "No answer from the server";
+  }
 }
+
 
 // Asks the server for the state. Runs every 200 ms.
 async function update() {
@@ -199,15 +214,54 @@ function show(s) {
   setText("tag-conf",  t ? t.conf.toFixed(2) : "-");
   setText("tag-width", t ? t.width + " px" : "-");
   setText("others", (s.others || []).map(o => `ID ${o.id} ${o.cls}`).join(", ") || "-");
-
   setText("info", JSON.stringify(s, null, 2));
   setText("error", s.error || "");
+
+  // Lock card: one button per target, the locked one green (clicking the video box works too).
+  const all = s.tracks || [];
+  const lockedId = s.lock ? s.lock.id : null;
+  const html = all.length
+    ? all.map(o => `<button class="lockbtn${o.id === lockedId ? " on" : ""}" data-id="${o.id}">ID ${o.id} ${o.cls}</button>`).join(" ")
+    : "No targets";
+  const box = document.getElementById("tracks");
+  if (box.innerHTML !== html) box.innerHTML = html;   // only redraw on change, or clicks get lost
+
+  // Sweep: on/off button, status, and form values.
+  const sw = s.sweep;
+  const swBtn = document.getElementById("sweep");
+  swBtn.textContent = sw ? (sw.enabled ? "Sweep: on" : "Sweep: off") : "Sweep: -";
+  swBtn.classList.toggle("on", !!(sw && sw.enabled));
+  setText("sweep-status", !sw ? "no sweep_node" : sw.sweeping ? `row ${sw.row + 1}/${sw.rows}` : "holding");
+  if (sw) {
+    document.querySelectorAll("#sweep-form input").forEach(inp => {
+      if (inp.value === "" && sw[inp.name] !== undefined) inp.value = sw[inp.name];  // fill once, don't overwrite typing
+    });
+  }
 }
 
 document.getElementById("record").onclick = () => send("/record");
 document.getElementById("manual").onclick = () => send("/manual");
 document.getElementById("stop").onclick = () => send("/stop");
 document.getElementById("unlock").onclick = () => send("/unlock");
+
+
+// Lock card: one listener, so it still works after the buttons are redrawn.
+document.getElementById("tracks").onclick = e => {
+  const b = e.target.closest(".lockbtn");
+  if (b) send("/lock/" + b.dataset.id);
+};
+document.getElementById("sweep").onclick = () => send("/sweep");
+
+// Sweep form: send only the filled-in fields, as numbers (ROS params are doubles, not strings).
+document.getElementById("sweep-form").onsubmit = e => {
+  e.preventDefault();
+  const cfg = {};
+  for (const [k, v] of new FormData(e.target)) {
+    if (v !== "") cfg[k] = Number(v);
+  }
+  sendJson("/sweep/config", cfg);
+};
+
 
 // Click a box in the video to lock on it. The video is scaled down, the boxes are in camera pixels.
 document.querySelector("#video img").onclick = (ev) => {

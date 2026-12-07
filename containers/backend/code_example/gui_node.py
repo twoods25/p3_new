@@ -97,7 +97,7 @@ class GuiNode(Node):
                 pos = None
 
             tracks = self.tracks
-            return { 'recording': self.recording, 'file': None, 'manual': self.manual,
+            return { 'recording': self.recording, 'sweep': self.sweep, 'file': None, 'manual': self.manual,
                     'stops': self.stops, 'mode': 'track', 'heading': pos,
                      'targets': tracks[0] if tracks else None, 'others': tracks[1:], 'threat':None,
                      'tracks': tracks,   # all boxes, so a click in the video can find the one under the mouse

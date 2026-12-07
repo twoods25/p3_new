@@ -33,7 +33,7 @@ docker exec -it ros2 bash
 docker exec -it ros2 /app/entrypoint.sh bash
 
 ##### THIS NEW one is should be used, due to the --build with yolo/tensor engine
-# Takes 10+ min = Run once, and most is cached rebuilds faster  
+# Takes 10+ min = Run once, and most is cached so it rebuilds faster after.
 docker compose up --build ros2
 
 # If you want faster build time build this image first, then it loads way faster. downside you need 50gb of space:
