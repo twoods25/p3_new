@@ -9,6 +9,10 @@
   button { font-size: 18px; padding: 14px 24px; margin: 0 8px 8px 0; border-radius: 8px;
            border: 1px solid #444; background: #161b22; color: #e6edf3; cursor: pointer; }
   #record.on { background: #c62828; color: white; border-color: #c62828; }
+  #rec { display: none; color: #ff5252; font-size: 22px; animation: blink 1s steps(2) infinite; }
+  body.rec #rec { display: inline; }
+  body.rec #video img { outline: 6px solid #c62828; }   /* red frame round the video while recording */
+  @keyframes blink { 50% { opacity: 0; } }
   #manual.on { background: #1565c0; color: white; border-color: #1565c0; }
   #stop { background: #333; color: white; }
   #info { font-family: monospace; color: #8b949e; }
@@ -46,7 +50,7 @@
 </style>
 </head>
 <body>
-  <h1>PTZ Control <span id="mode"></span></h1>
+  <h1>PTZ Control <span id="mode"></span> <span id="rec">&#9679; REC</span></h1>
 
   <div id="main">
 
@@ -178,6 +182,7 @@ function show(s) {
   const rec = document.getElementById("record");
   rec.textContent = s.recording ? "Stop recording" : "Record";
   rec.classList.toggle("on", s.recording);
+  document.body.classList.toggle("rec", s.recording);
 
   const man = document.getElementById("manual");
   man.textContent = s.manual ? "Manual" : "Auto";
