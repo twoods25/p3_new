@@ -25,6 +25,7 @@ setup(
             'feed_node = code_example.feed_node:main',
             'lock_node = code_example.lock_node:main',
             'detector_node = code_example.detector_node:main',
+            'detector_monitor = code_example.detector_monitor:main',
             'position_node = code_example.position_node:main',
             'controller_node = code_example.controller_node:main',
             'gui_node = code_example.gui_node:main',

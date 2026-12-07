@@ -42,7 +42,8 @@ class DetectorNode(Node):
         img = msg.image
         frame = np.frombuffer(img.data, np.uint8).reshape(img.height, img.width, 3)
         result = self.model.track(frame, persist=True, conf=DEFAULT_CONFIDENCE,
-                                  imgsz=IMGSZ, half=HALF, verbose=False)[0]
+                                  imgsz=IMGSZ, #half=HALF, 
+                                  verbose=False)[0]
         self.det_id += 1
         out = {'det_id': self.det_id,
                'stamp': img.header.stamp.sec + img.header.stamp.nanosec * 1e-9,
