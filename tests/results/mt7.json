@@ -1,0 +1,56 @@
+[
+ [
+  "T1",
+  "Same id every frame, drone at 0.2 deg/s",
+  "max error in the last 1 s: 0.0 px",
+  true
+ ],
+ [
+  "T2",
+  "Jump of 60 px with a new id (N4)",
+  "17 frames after the jump, error at the end 0.0 px",
+  true
+ ],
+ [
+  "T3",
+  "Jump of 60 px, other drone 0.7 deg away",
+  "error to the real drone at the end 0.0 px",
+  true
+ ],
+ [
+  "T4",
+  "Drone hidden, bird 20 px away",
+  "0 frames on the bird",
+  true
+ ],
+ [
+  "T5",
+  "Drone hidden, other drone 1 deg away",
+  "39 frames on the other drone",
+  false
+ ],
+ [
+  "T6",
+  "Camera pans 0.5 deg/s, drone still, hidden 1 s",
+  "31 predictions, max error 0.0 px",
+  true
+ ],
+ [
+  "T7",
+  "Drone at 0.3 deg/s hidden 1.9 s",
+  "42/42 frames with a prediction, max error 0.0 px",
+  true
+ ],
+ [
+  "T8",
+  "Hidden 3.0 s, back with a new id (F6)",
+  "found again 3.06 s after the last detection",
+  true
+ ],
+ [
+  "T9",
+  "Gone for good: search, then release",
+  "search after 1.99 s, released after 10.01 s",
+  true
+ ]
+]
