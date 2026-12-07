@@ -20,13 +20,10 @@ from ultralytics import YOLO
 from pathlib import Path
 
 from drone_interfaces.msg import PtzFrame
-from code_example.credentials import MODEL
+from code_example.credentials import MODEL, DEFAULT_CONFIDENCE
 
 IMGSZ = int(os.environ.get('ENGINE_IMGSZ', '1280'))    # run002 drone model was trained at 1280: set 1280 for it
 HALF = True   # True: 74 vs 123 ms per frame at 1280
-TRACK_CONF = 0.1     # the tracker sees weak boxes too (BoT-SORT keeps ids alive); 0.8 found the drone in 1.8 % of frames, 0.1 in 89.5 %
-PUBLISH_CONF = 0.35  # only boxes this sure go to lock/GUI (ptz_control.py used 0.35)
-TRACKER = 'botsort.yaml'  # tracker config file in ultralytics/trackers/configs
 
 
 class DetectorNode(Node):
@@ -44,7 +41,7 @@ class DetectorNode(Node):
     def on_image(self, msg: PtzFrame):
         img = msg.image
         frame = np.frombuffer(img.data, np.uint8).reshape(img.height, img.width, 3)
-        result = self.model.track (frame, persist=True, conf=TRACK_CONF, tracker=TRACKER,
+        result = self.model.track(frame, persist=True, conf=DEFAULT_CONFIDENCE,
                                   imgsz=IMGSZ, half=HALF, verbose=False)[0]
         self.det_id += 1
         out = {'det_id': self.det_id,
@@ -60,8 +57,7 @@ def tracks_of(result):
     tracks = [{'id': i, 'cls': result.names[c], 'conf': round(p, 2), 'width': round(x2 - x1),
                'box': [x1, y1, x2, y2]}
               for i, c, p, (x1, y1, x2, y2) in zip(b.id.int().tolist(), b.cls.int().tolist(),
-                                                   b.conf.tolist(), b.xyxy.tolist())
-              if p >= PUBLISH_CONF]
+                                                   b.conf.tolist(), b.xyxy.tolist())]
     return sorted(tracks, key=lambda t: t['conf'], reverse=True)
 
 
