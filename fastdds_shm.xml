@@ -5,7 +5,7 @@
             <transport_id>shm_transport</transport_id>
             <type>SHM</type>
             <maxMessageSize>10485760</maxMessageSize>
-            <segment_size>20971520</segment_size>
+            <segment_size>104857600</segment_size>   <!-- 100 MB: room for ~16 frames of 6 MB across 4+ subscribers -->
         </transport_descriptor>
         <transport_descriptor>
             <transport_id>udp_transport</transport_id>
