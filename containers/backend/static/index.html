@@ -17,8 +17,6 @@
   #stop { background: #333; color: white; }
   #info { font-family: monospace; color: #8b949e; }
   #error { color: #ff7b72; }
-  #mode { font-size: 14px; padding: 4px 10px; border-radius: 6px; background: #58a6ff;
-          color: #0d1117; vertical-align: middle; }
 
   /* Two columns: video on the left, panel on the right. Wraps under each other on a small screen. */
   #main  { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
@@ -32,13 +30,6 @@
   .big     { font-family: monospace; font-size: 40px; font-weight: 600; }
   .row     { display: flex; justify-content: space-between; font-family: monospace; margin-top: 6px; }
 
-  /* Threat buttons: three side by side, the chosen one gets its colour */
-  .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .lvl    { margin: 0; padding: 12px 0; font-size: 14px; }
-  .lvl.on[data-level="1"] { background: #58a6ff; color: #0d1117; }
-  .lvl.on[data-level="2"] { background: #f0a030; color: #0d1117; }
-  .lvl.on[data-level="3"] { background: #ff6b4a; color: #0d1117; }
-
   .lockbtn.on, #sweep.on { background: #2e7d32; border-color: #2e7d32; color: white; }
   #sweep-form input { width: 80px; background: #0d1117; color: #e6edf3; border: 1px solid #444;  border-radius: 6px; padding: 4px; }
 
@@ -50,7 +41,7 @@
 </style>
 </head>
 <body>
-  <h1>PTZ Control <span id="mode"></span> <span id="rec">&#9679; REC</span></h1>
+  <h1>PTZ Control <span id="rec">&#9679; REC</span></h1>
 
   <div id="main">
 
@@ -85,15 +76,6 @@
         <div class="row"><span>Pan</span><span id="pan">-</span></div>
         <div class="row"><span>Tilt</span><span id="tilt">-</span></div>
         <div class="row"><span>Zoom</span><span id="zoom">-</span></div>
-      </section>
-
-      <section class="card">
-        <h2>Threat level</h2>
-        <div class="levels">
-          <button class="lvl" data-level="1">1 · Low</button>
-          <button class="lvl" data-level="2">2 · Medium</button>
-          <button class="lvl" data-level="3">3 · High</button>
-        </div>
       </section>
 
       <section class="card">
@@ -188,8 +170,6 @@ function show(s) {
   man.textContent = s.manual ? "Manual" : "Auto";
   man.classList.toggle("on", s.manual);
 
-  setText("mode", s.mode || "");
-
  // Heading. SVG rotate turns clockwise like a compass, around the centre (110, 110).
   if (s.heading) {
     const deg = s.heading.deg;
@@ -206,11 +186,6 @@ function show(s) {
     setText("tilt", "-");
     setText("zoom", "-");
   }
-
-  // Threat level: mark the button whose level is the one the server has.
-  document.querySelectorAll(".lvl").forEach(b => {
-    b.classList.toggle("on", Number(b.dataset.level) === s.threat);
-  });
 
   // Tag: the followed target, or "-" when nothing is tracked.
   const t = s.targets;

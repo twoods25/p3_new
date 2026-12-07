@@ -19,7 +19,7 @@ from requests.auth import HTTPDigestAuth
 from rclpy.node import Node
 from std_msgs.msg import Empty, Float64MultiArray, Int32
 
-from std_msgs.msg import Empty, Float32MultiArray
+from std_msgs.msg import Float32MultiArray
 from rclpy.executors import ExternalShutdownException
 from code_example.credentials import (CAMERA_IP, CAMERA_USER, CAMERA_PASSWORD, V_MAX, FRAME_WIDTH as W, FRAME_HEIGHT as H)
 from code_example.pidClass import AxisPID

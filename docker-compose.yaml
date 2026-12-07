@@ -4,12 +4,6 @@
 x-ros-common: &ros-common
   ipc: host                   # Shares host /dev/shm across containers for fast data transfer
   shm_size: '512mb'           # Prevents crashes when sending large Feed() messages
-  environment:
-    - ROS_DOMAIN_ID=42
-    - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-    - FASTDDS_DEFAULT_PROFILES_FILE=/etc/fastdds_shm.xml
-  volumes:
-    - ./fastdds_shm.xml:/etc/fastdds_shm.xml:ro
 
 services:
   ros2:
@@ -48,18 +42,3 @@ services:
         reservations:
           devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
 
-  db:
-    <<: *ros-common
-    profiles: ["database"]
-    container_name: db
-    build:
-      context: ./containers/db
-      dockerfile: Dockerfile
-
-  gui:
-    <<: *ros-common
-    profiles: ["frontend"]
-    container_name: gui
-    build:
-      context: ./containers/frontend
-      dockerfile: Dockerfile

@@ -14,7 +14,7 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 # libgl1 + libglib2.0-0: needed by opencv (comes with ultralytics)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        python3-pip libgl1 libglib2.0-0 ros-lyrical-rmw-cyclonedds-cpp \
+        python3-pip libgl1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
     
 # GPU wheels by default. For CPU-only build with:

@@ -1,4 +1,3 @@
-# cyclonedds
 opencv-python-headless
 ultralytics
 tensorrt-cu12

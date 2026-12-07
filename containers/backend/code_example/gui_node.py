@@ -34,7 +34,7 @@ class GuiNode(Node):
         def __init__(self):
             super().__init__('gui_node')
             self.tracks, self.position, self.lock_id, self.lock_box = [], None, None, None
-            self.recording, self.manual, self.stops = False, False, 0
+            self.recording, self.manual = False, False
             self.frame = None   # newest camera picture (BGR numpy array)
             self.create_subscription(PtzFrame, 'camera/ptz_frame', self.on_frame, qos_profile_sensor_data)
             self.create_subscription(String, 'detector/tracks', self.on_tracks, 5)
@@ -101,9 +101,8 @@ class GuiNode(Node):
                 pos = None
 
             tracks = self.tracks
-            return { 'recording': self.recording, 'sweep': self.sweep, 'file': None, 'manual': self.manual,
-                    'stops': self.stops, 'mode': 'track', 'heading': pos,
-                     'targets': tracks[0] if tracks else None, 'others': tracks[1:], 'threat':None,
+            return { 'recording': self.recording, 'sweep': self.sweep, 'manual': self.manual, 'heading': pos,
+                     'targets': tracks[0] if tracks else None, 'others': tracks[1:],
                      'tracks': tracks,   # all boxes, so a click in the video can find the one under the mouse
                      'frame_size': [self.frame.shape[1], self.frame.shape[0]] if self.frame is not None else None,
                       'lock': { 'id': self.lock_id, 'box': self.lock_box } if self.lock_id is not None else None }
@@ -150,7 +149,6 @@ def make_app(node):
 
     @app.route('/stop', methods=['POST'])
     def stop():
-        node.stops += 1
         node.stop_pub.publish(Empty())
         return jsonify(node.state())
 

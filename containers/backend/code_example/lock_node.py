@@ -41,7 +41,7 @@ class LockNode(Node):
         self.create_subscription(Int32, 'lock/command', self.on_lock, 5)
         self.pub = self.create_publisher(Float64MultiArray, 'target_coordinates', 5)
         self.cmd_pub = self.create_publisher(Int32, 'lock/command', 5)   # -1 tells the GUI we let go
-        self.last_seen = 0.0      # last time YOLO or the template found the target
+        self.last_seen = 0.0      # last time YOLO found the target
         self.searching = False
         self.get_logger().info('lock_node ready')
 
