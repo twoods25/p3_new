@@ -27,6 +27,8 @@ from std_msgs.msg import Empty, Float32MultiArray, Float64MultiArray, String
 TILT_KP = 3.0       #Tilt speed per degree of tilt error
 TILT_TOL = 2.0      #Tilt error tolerance in degrees
 RESUME_AFTER = 3.0  #Seconds with nothing seen before sweeping again
+IGNORE = {'bird'}   # detected classes that do not stop the sweep
+
 
 DEFAULTS = {
     'enabled': True,
@@ -107,8 +109,8 @@ class SweepNode(Node):
     
     def on_tracks(self, msg):
         try:
-            tracks = json.loads(msg.data)['tracks']
-        except (ValueError, TypeError, KeyError) as e:
+            tracks = [t for t in json.loads(msg.data)['tracks'] if t.get('cls') not in IGNORE]
+        except (ValueError, TypeError, KeyError, AttributeError) as e:
             self.get_logger().warning(f'bad detector/tracks: {e}')
             return
         if tracks:
