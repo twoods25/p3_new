@@ -20,7 +20,7 @@ LOCK_MATCH_MIN = 0.55    # lowest match score (0..1) that counts as the target
 LOCK_TMPL_UPDATE = 0.7   # match so good that we refresh the template
 LOCK_SEARCH_PX = 120     # px, smallest search radius
 SEARCH_RADIUS = 0.6      # x image width: how far a track may be while lock_node searches (lost target)
-LOCK_DEG, LOCK_DEG_S = 0.5, 10.0   # deg + deg/s x time gone: how far a new id may be from the Kalman
+LOCK_DEG, LOCK_DEG_S = 2.0, 10.0   # deg gate round the Kalman (+ deg/s * dt);
 EDGE_MARGIN = 6          # px: while searching, boxes touching the image edge are skipped (often half/false)
 
 

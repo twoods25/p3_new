@@ -249,6 +249,27 @@ document.getElementById("manual").onclick = () => send("/manual");
 document.getElementById("stop").onclick = () => send("/stop");
 document.getElementById("unlock").onclick = () => send("/unlock");
 
+// WASD in Manual mode: hold to move, release to stop. Resent every 0.5 s, since the controller stops after 2 s of silence.
+// Shift = zoom in, Ctrl = zoom out.
+const KEYS = { w: [0, 1, 0], s: [0, -1, 0], a: [-1, 0, 0], d: [1, 0, 0], shift: [0, 0, 1], control: [0, 0, -1] };
+const MOVE_SPEED = 40, ZOOM_SPEED = 50;   // of -100..100
+const held = new Set();
+function move() {
+  let p = 0, t = 0, z = 0;
+  for (const k of held) { p += KEYS[k][0]; t += KEYS[k][1]; z += KEYS[k][2]; }
+  fetch(`/move/${p * MOVE_SPEED}/${t * MOVE_SPEED}/${z * ZOOM_SPEED}`, { method: "POST" });
+}
+document.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (!KEYS[k] || !last?.manual || e.target.tagName === "INPUT") return;
+  e.preventDefault();   // Ctrl+S/D etc. (Chrome still owns Ctrl+W)
+  if (held.has(k)) return;
+  held.add(k); move();
+});
+document.addEventListener("keyup", e => { if (held.delete(e.key.toLowerCase())) move(); });
+window.addEventListener("blur", () => { if (held.size) { held.clear(); move(); } });
+setInterval(() => { if (held.size) move(); }, 500);
+
 
 // Lock card: one listener, so it still works after the buttons are redrawn.
 document.getElementById("tracks").onclick = e => {

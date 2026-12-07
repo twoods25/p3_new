@@ -16,7 +16,7 @@ from ament_index_python.packages import get_package_share_directory
 from flask import Flask, Response, jsonify, request, send_from_directory
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
-from std_msgs.msg import Bool, Empty, Float64MultiArray, Int32, String
+from std_msgs.msg import Bool, Empty, Float64MultiArray, Int32, String, Float32MultiArray
 from werkzeug.serving import make_server
 
 from drone_interfaces.msg import PtzFrame
@@ -49,6 +49,8 @@ class GuiNode(Node):
             self.sweep = None
             self.create_subscription(String, 'sweep/state', self.on_sweep_state, 5)
             self.sweep_pub = self.create_publisher(String, 'sweep/config', 5)
+            self.move_pub = self.create_publisher(Float32MultiArray, 'ptz/sweep', 5)   # WASD: same path to the camera as the sweep
+            self.zoom_pub = self.create_publisher(Int32, 'ptz/zoom', 5)               # Shift/Ctrl
 
         def on_frame(self, msg):
             img = msg.image
@@ -135,7 +137,15 @@ def make_app(node):
 
     @app.route('/manual', methods=['POST'])
     def manual():
-        node.manual = not node.manual   # shown only; nothing acts on it yet (as before)
+        node.manual = not node.manual   # manual = WASD in the page; sweep off so it does not fight the keys
+        if node.manual:
+            node.sweep_pub.publish(String(data=json.dumps({'enabled': False})))
+        return jsonify(node.state())
+
+    @app.route('/move/<int(signed=True):pan>/<int(signed=True):tilt>/<int(signed=True):zoom>', methods=['POST'])
+    def move(pan, tilt, zoom):   # controller stops pan/tilt by itself 2 s after the last one
+        node.move_pub.publish(Float32MultiArray(data=[float(pan), float(tilt)]))
+        node.zoom_pub.publish(Int32(data=zoom))
         return jsonify(node.state())
 
     @app.route('/stop', methods=['POST'])

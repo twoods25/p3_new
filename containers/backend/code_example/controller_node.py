@@ -17,7 +17,7 @@ import rclpy
 import requests
 from requests.auth import HTTPDigestAuth
 from rclpy.node import Node
-from std_msgs.msg import Empty, Float64MultiArray
+from std_msgs.msg import Empty, Float64MultiArray, Int32
 
 from std_msgs.msg import Empty, Float32MultiArray
 from rclpy.executors import ExternalShutdownException
@@ -28,6 +28,11 @@ from code_example.pidClass import AxisPID
 SPEED = 60      #PID output 1.0 -> this speed (old TRACK_SPEED); V_MAX still caps it
 TIMEOUT = 2.0   #seconds without any target message before stopping (lock_node itself stops us after 1.5 s)
 ZOOM_SEARCH = -10  #slow zoom out while lock_node searches for a lost target (-100..100)
+# Auto zoom while locked, from ptz_control.py: target's share of the image, with hysteresis
+ZOOM_SPEED = 20   # slow: the image is ~0.3 s late, so a fast zoom overshoots
+ZOOM_IN_ENTER, ZOOM_IN_EXIT = 0.0005, 0.001   # zoom in below 0.05 %, stop at 0.1 % (~60x35 px drone); 0.4 % zoomed too far
+ZOOM_OUT_ENTER, ZOOM_OUT_EXIT = 0.015, 0.01    # zoom out above 1.5 %, stop at 1 %
+ZOOM_CENTER = 0.25  # zoom in only while the target is this close to the centre (error -1..1)
 
 
 class ControllerNode(Node):
@@ -45,12 +50,14 @@ class ControllerNode(Node):
         self.last_sweep = 0.0
         self.moving = False
         self.zooming = 0
+        self.zoom_dir = 0         # auto zoom: +1 in, -1 out, 0 hold
         self.pan_pid, self.tilt_pid = AxisPID(), AxisPID()
         self.last_stamp = None    # stamp of the last detection, for dt
         self.create_subscription(Float64MultiArray, 'target_coordinates', self.on_target, 5)
         self.create_subscription(Empty, 'ptz/stop', self.on_stop, 5)
         self.create_timer(0.1, self.watchdog)
         self.create_subscription(Float32MultiArray, 'ptz/sweep', self.on_sweep, 5)
+        self.create_subscription(Int32, 'ptz/zoom', lambda m: self.zoom(m.data), 5)   # GUI Shift/Ctrl
 
     def on_target(self, msg):
         if not msg.data:   #empty array means lost target: lock_node is searching
@@ -58,7 +65,7 @@ class ControllerNode(Node):
             self.zoom(ZOOM_SEARCH)
             self.reset_pid()      # found again later: start fresh, no old I or D
             return
-        self.zoom(0)
+        self.zoom(self.auto_zoom(msg.data))
         self.last_target = time.time()
         self.send(*self.speeds(msg.data))
 
@@ -72,10 +79,22 @@ class ControllerNode(Node):
         clamp = lambda v: round(max(-V_MAX, min(V_MAX, v * SPEED)))
         return clamp(self.pan_pid.update(ex, dt)), clamp(-self.tilt_pid.update(ey, dt))   # - : + tilt = up
 
+    def auto_zoom(self, data):
+        """Zoom speed from the box's share of the image, with hysteresis so it does not flicker."""
+        x1, y1, x2, y2 = data[:4]
+        a = max(0.0, x2 - x1) * max(0.0, y2 - y1) / (W * H)
+        if (self.zoom_dir > 0 and a >= ZOOM_IN_EXIT) or (self.zoom_dir < 0 and a <= ZOOM_OUT_EXIT):
+            self.zoom_dir = 0
+        if self.zoom_dir == 0:
+            self.zoom_dir = 1 if a < ZOOM_IN_ENTER else -1 if a > ZOOM_OUT_ENTER else 0
+        centred = abs((x1 + x2) / W - 1) < ZOOM_CENTER and abs((y1 + y2) / H - 1) < ZOOM_CENTER
+        return 0 if self.zoom_dir > 0 and not centred else self.zoom_dir * ZOOM_SPEED
+
     def reset_pid(self):
         self.pan_pid.reset()
         self.tilt_pid.reset()
         self.last_stamp = None
+        self.zoom_dir = 0
                   
     def watchdog(self):
         last = max(self.last_target, self.last_sweep)
@@ -100,6 +119,9 @@ class ControllerNode(Node):
             return
         try:
             self.session.get(f'http://{CAMERA_IP}/axis-cgi/com/ptz.cgi?continuouszoommove={speed}', timeout=0.5).raise_for_status()
+            if speed == 0 and self.zooming:   # zoom just stopped: AF off/on makes the camera search focus again
+                for af in ('off', 'on'):
+                    self.session.get(f'http://{CAMERA_IP}/axis-cgi/com/ptz.cgi?autofocus={af}', timeout=0.5).raise_for_status()
             self.zooming = speed
         except requests.exceptions.RequestException as e:
             self.get_logger().warning(f'PTZ zoom failed: {e}', throttle_duration_sec=2.0)

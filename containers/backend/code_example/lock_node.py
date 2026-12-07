@@ -24,7 +24,7 @@ from code_example.lockClass import TargetLock
 # Constants
 MAX_AGE = 0.6        # seconds, max age of a frame to be used for tracking
 STAMP_TOL = 0.005     # seconds, max difference between frame and tracks stamp to be considered the same frame
-LOST_CONTINUE = 1.5   # s: target gone -> follow the Kalman's path
+LOST_CONTINUE = 2.0   # s: target gone -> follow the Kalman's path (1.8 s gaps seen with the drone)
 SEARCH_TIME = 10.0    # s after the last sighting: give up and release the lock
 
 
@@ -86,8 +86,6 @@ class LockNode(Node):
         ok = s is not None and abs(s - d['stamp']) <= STAMP_TOL and all(map(math.isfinite, self.poses[s]))
         view = (d['stamp'], *self.poses[s]) if ok else None
         pos = self.lock.update_cnn(frame, d['tracks'], search=self.searching, view=view)
-        if pos is None and not self.searching:   # template is useless while zooming out (scale changes)
-            pos = self.lock.update_template(frame)
         if pos is None:
             self.on_missing(time.time() - self.last_seen, d, view)
             return
