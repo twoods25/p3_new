@@ -11,6 +11,7 @@ Subscribes
 
 
 
+import math
 import time 
 
 import rclpy
@@ -23,11 +24,14 @@ from std_msgs.msg import Empty, Float32MultiArray
 from rclpy.executors import ExternalShutdownException
 from code_example.credentials import (CAMERA_IP, CAMERA_USER, CAMERA_PASSWORD, V_MAX, FRAME_WIDTH as W, FRAME_HEIGHT as H)
 from code_example.pidClass import AxisPID
+from code_example.kalmanClass import AngleKalman, hfov
 
 
 SPEED = 60      #PID output 1.0 -> this speed (old TRACK_SPEED); V_MAX still caps it
 TIMEOUT = 2.0   #seconds without any target message before stopping (lock_node itself stops us after 1.5 s)
 ZOOM_SEARCH = -10  #slow zoom out while lock_node searches for a lost target (-100..100)
+KF_GAP = 1.0      #s without a detection: start the Kalman over
+LEAD = 0.3        #s: aim where the Kalman says the target will be (0 = aim at the box). Live: ros2 param set /controller_node lead 0.0
 
 
 class ControllerNode(Node):
@@ -47,6 +51,8 @@ class ControllerNode(Node):
         self.zooming = 0
         self.pan_pid, self.tilt_pid = AxisPID(), AxisPID()
         self.last_stamp = None    # stamp of the last detection, for dt
+        self.kf = None            # AngleKalman of the locked target, None until the first pose
+        self.declare_parameter('lead', LEAD)
         self.create_subscription(Float64MultiArray, 'target_coordinates', self.on_target, 5)
         self.create_subscription(Empty, 'ptz/stop', self.on_stop, 5)
         self.create_timer(0.1, self.watchdog)
@@ -63,19 +69,35 @@ class ControllerNode(Node):
         self.send(*self.speeds(msg.data))
 
     def speeds(self, data):
-        """[x1, y1, x2, y2, det_id, stamp] -> (pan, tilt) speed for continuouspantiltmove."""
+        """[x1, y1, x2, y2, det_id, stamp(, pan, tilt, zoom)] -> (pan, tilt) speed for continuouspantiltmove."""
         x1, y1, x2, y2, _, stamp = data[:6]
-        ex = ((x1 + x2) / 2 - W / 2) / (W / 2)   #error in [-1, 1], + = target right
-        ey = ((y1 + y2) / 2 - H / 2) / (H / 2)   #error in [-1, 1], + = target low
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        pose = data[6:9]
+        if len(pose) == 3 and all(map(math.isfinite, pose)):   # no pose (old lock_node, feed not ready): plain box
+            cx, cy = self.aim(cx, cy, stamp, *pose)
+        ex = (cx - W / 2) / (W / 2)   #error in [-1, 1], + = target right
+        ey = (cy - H / 2) / (H / 2)   #error in [-1, 1], + = target low
         dt = 0.0 if self.last_stamp is None else min(0.5, max(0.02, stamp - self.last_stamp))
         self.last_stamp = stamp
         clamp = lambda v: round(max(-V_MAX, min(V_MAX, v * SPEED)))
         return clamp(self.pan_pid.update(ex, dt)), clamp(-self.tilt_pid.update(ey, dt))   # - : + tilt = up
 
+    def aim(self, cx, cy, stamp, pan, tilt, zoom):
+        """Box centre -> the pixel where the target will be LEAD s after this frame."""
+        ppd = W / hfov(zoom)                                   # pixels per degree at this zoom
+        tp, tt = pan + (cx - W / 2) / ppd, tilt - (cy - H / 2) / ppd   # target direction; + tilt = up
+        if self.kf is None or stamp - self.kf.t > KF_GAP:   # first sighting, or a new lock after a pause
+            self.kf = AngleKalman(tp, tt, stamp)
+        else:
+            self.kf.step(stamp, tp, tt)
+        ap, at = self.kf.ahead(self.get_parameter('lead').value)
+        return W / 2 + ((ap - pan + 180) % 360 - 180) * ppd, H / 2 - (at - tilt) * ppd
+
     def reset_pid(self):
         self.pan_pid.reset()
         self.tilt_pid.reset()
         self.last_stamp = None
+        self.kf = None   # new or refound target: old speed means nothing
                   
     def watchdog(self):
         last = max(self.last_target, self.last_sweep)

@@ -6,7 +6,8 @@ Subscribes
   lock/command      (std_msgs/Int32)      track id to lock on, < 0 = release
 Publishes
   target_coordinates (std_msgs/Float64MultiArray)
-      [x1, y1, x2, y2, det_id, stamp], or [] when the target is lost
+      [x1, y1, x2, y2, det_id, stamp, pan, tilt, zoom], or [] when the target is lost
+      (pan/tilt/zoom = the camera's pose in that frame, NaN if unknown; controller_node's Kalman needs it)
 """
 import json
 import time
@@ -32,6 +33,7 @@ class LockNode(Node):
         super().__init__('lock_node')
         self.lock = TargetLock()
         self.frames = {}          # stamp (s) -> BGR frame
+        self.poses = {}           # stamp (s) -> (pan, tilt, zoom) of that frame
         self.last_tracks = None   # latest detector/tracks message as a dict
 
         self.create_subscription(PtzFrame, 'camera/ptz_frame', self.on_image, qos_profile_sensor_data)
@@ -48,8 +50,9 @@ class LockNode(Node):
         img = msg.image
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         self.frames[stamp] = np.frombuffer(img.data, dtype=np.uint8).reshape((img.height, img.width, 3))
+        self.poses[stamp] = (msg.pan, msg.tilt, msg.zoom)
         for s in [s for s in self.frames if s < stamp - MAX_AGE]:
-            del self.frames[s]
+            del self.frames[s], self.poses[s]
 
     def frame_at(self, stamp):
         """The buffered frame YOLO ran on, or None. Raises ValueError if the buffer is empty."""
@@ -89,8 +92,15 @@ class LockNode(Node):
             self.get_logger().info('found again')
         self.last_seen, self.searching = time.time(), False
         x1, y1, x2, y2 = pos
+        pose = self.pose_at(d['stamp'])
         self.pub.publish(Float64MultiArray(
-            data=[float(x1), float(y1), float(x2), float(y2), float(d['det_id']), float(d['stamp'])]))
+            data=[float(x1), float(y1), float(x2), float(y2), float(d['det_id']), float(d['stamp']), *pose]))
+
+    def pose_at(self, stamp):
+        """(pan, tilt, zoom) of the frame YOLO ran on, NaN if that frame is not buffered."""
+        best = min(self.poses, key=lambda s: abs(s - stamp), default=None)
+        ok = best is not None and abs(best - stamp) <= STAMP_TOL
+        return tuple(float(v) for v in self.poses[best]) if ok else (float('nan'),) * 3
 
 
     def on_missing(self, gone):
