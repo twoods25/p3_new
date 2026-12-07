@@ -100,3 +100,6 @@ bags/
 
 # recorder_node output (videos are large, keep them out of git)
 recordings/
+
+# local module tests (MT-7), not part of the repo
+tests/
