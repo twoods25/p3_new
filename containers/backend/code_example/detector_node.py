@@ -26,6 +26,7 @@ IMGSZ = int(os.environ.get('ENGINE_IMGSZ', '1280'))    # run002 drone model was 
 HALF = True   # True: 74 vs 123 ms per frame at 1280
 TRACK_CONF = 0.1     # the tracker sees weak boxes too (BoT-SORT keeps ids alive); 0.8 found the drone in 1.8 % of frames, 0.1 in 89.5 %
 PUBLISH_CONF = 0.35  # only boxes this sure go to lock/GUI (ptz_control.py used 0.35)
+TRACKER = 'botsort.yaml'  # tracker config file in ultralytics/trackers/configs
 
 
 class DetectorNode(Node):
@@ -43,7 +44,7 @@ class DetectorNode(Node):
     def on_image(self, msg: PtzFrame):
         img = msg.image
         frame = np.frombuffer(img.data, np.uint8).reshape(img.height, img.width, 3)
-        result = self.model.track(frame, persist=True, conf=TRACK_CONF,
+        result = self.model.track (frame, persist=True, conf=TRACK_CONF, tracker=TRACKER,
                                   imgsz=IMGSZ, half=HALF, verbose=False)[0]
         self.det_id += 1
         out = {'det_id': self.det_id,
