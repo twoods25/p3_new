@@ -1,0 +1,113 @@
+ubuntu@docker-desktop:/app/ws/src/code_example/code_example$ python3 controller_test.py
+2026-12-08 15:24:35.973 [RTPS_TRANSPORT_SHM Error] Failed to create segment fastdds_c16378b99db624d7: No such file or directory -> Function Segment
+2026-12-08 15:24:35.974 [RTPS_MSG_OUT Error] No such file or directory -> Function init
+2026-12-08 15:24:35.974 [RTPS_PARTICIPANT Error] Unable to Register SHM Transport. SHM Transport is not supported in the current platform. -> Function setup_transports
+mock camera on 127.0.0.1:41093  frame 1920x1080  V_MAX 70  SPEED 60  TIMEOUT 2.0
+
+--- T1: Target dead-centre -> pan/tilt 0,0 (and no zoom). ---
+[PASS] T1: 5 pan/tilt requests received
+[PASS] T1: all commands are 0,0: [(0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0)]
+[PASS] T1: no zoom request for a mid-sized centred box
+
+--- T2: Quadrants + corners: right=+pan, down=-tilt, speeds within limits. ---
+[PASS] T2: upper-right: got commands
+[PASS] T2: upper-right: first command 22,22 expected 22,22
+[PASS] T2: upper-right: pan sign +, tilt sign + on every command
+[PASS] T2: upper-right: peak |speed| 25 <= V_MAX 70
+[PASS] T2: upper-left: got commands
+[PASS] T2: upper-left: first command -22,22 expected -22,22
+[PASS] T2: upper-left: pan sign -, tilt sign + on every command
+[PASS] T2: upper-left: peak |speed| 25 <= V_MAX 70
+[PASS] T2: lower-right: got commands
+[PASS] T2: lower-right: first command 22,-22 expected 22,-22
+[PASS] T2: lower-right: pan sign +, tilt sign - on every command
+[PASS] T2: lower-right: peak |speed| 25 <= V_MAX 70
+[PASS] T2: lower-left: got commands
+[PASS] T2: lower-left: first command -22,-22 expected -22,-22
+[PASS] T2: lower-left: pan sign -, tilt sign - on every command
+[PASS] T2: lower-left: peak |speed| 25 <= V_MAX 70
+[PASS] T2: corner top-left: got commands
+[PASS] T2: corner top-left: first command -46,46 expected -46,46
+[PASS] T2: corner top-left: pan sign -, tilt sign + on every command
+[PASS] T2: corner top-left: peak |speed| 54 <= V_MAX 70
+[PASS] T2: corner top-right: got commands
+[PASS] T2: corner top-right: first command 46,46 expected 46,46
+[PASS] T2: corner top-right: pan sign +, tilt sign + on every command
+[PASS] T2: corner top-right: peak |speed| 54 <= V_MAX 70
+[PASS] T2: corner bottom-left: got commands
+[PASS] T2: corner bottom-left: first command -46,-46 expected -46,-46
+[PASS] T2: corner bottom-left: pan sign -, tilt sign - on every command
+[PASS] T2: corner bottom-left: peak |speed| 54 <= V_MAX 70
+[PASS] T2: corner bottom-right: got commands
+[PASS] T2: corner bottom-right: first command 46,-46 expected 46,-46
+[PASS] T2: corner bottom-right: pan sign +, tilt sign - on every command
+[PASS] T2: corner bottom-right: peak |speed| 54 <= V_MAX 70
+[INFO] T2: highest |speed| seen = 54; theoretical ceiling = min(V_MAX=70, SPEED=60) = 60
+[INFO] T2: V_MAX (70) > SPEED (60): PID output is capped at 1.0, so the V_MAX clamp never engages
+
+--- T3: Auto-zoom: centre gate + hysteresis + autofocus after zoom stop. ---
+[PASS] T3: tiny box off-centre: zoom stays 0 (got [])
+[PASS] T3: tiny box centred: zoom in 20 (got [('continuouszoommove', '20')])
+[PASS] T3: box between enter/exit (0.05-0.1 %): still zooming, no new request (got [])
+[PASS] T3: box past zoom-in exit (>0.1 %): zoom 0 + autofocus off, on (got [('continuouszoommove', '0'), ('autofocus', 'off'), ('autofocus', 'on')])
+[PASS] T3: box between 0.1 % and 1.5 %: hold, no request (got [])
+[PASS] T3: box past zoom-out enter (>1.5 %): zoom out -20 (got [('continuouszoommove', '-20')])
+[PASS] T3: box between 1 % and 1.5 % while zooming out: still zooming out, no new request (got [])
+[PASS] T3: box below zoom-out exit (<1 %): zoom 0 + autofocus off, on (got [('continuouszoommove', '0'), ('autofocus', 'off'), ('autofocus', 'on')])
+
+--- T4: Lost target: stop + search zoom, PID reset on the next target. ---
+[PASS] T4: node is moving before the loss
+[PASS] T4: lost target -> continuouspantiltmove=0,0
+[PASS] T4: lost target -> continuouszoommove=-10 (got [-10])
+[PASS] T4: target after loss gives a command
+[PASS] T4: PID reset: first command 26,17 equals a fresh start (26,17)
+[INFO] T4: last command before the loss was 34,21 (I-term had built up)
+[INFO] T4: zoom/autofocus after recovery: [('continuouszoommove', '0'), ('autofocus', 'off'), ('autofocus', 'on')] (search zoom is cancelled when the box is mid-sized)
+
+--- T5: Watchdog: 0,0 about TIMEOUT s after the last target; also looks at zoom. ---
+[PASS] T5: node is moving before the targets stop
+[PASS] T5: watchdog sent 0,0
+[PASS] T5: stop came 2.02 s after the last target (expected ~2.0 s)
+[INFO] T5: zoom requests after the watchdog: [0]
+
+--- T6: ptz/stop: immediate 0,0 even when idle; zoom stop + autofocus when zooming. ---
+[PASS] T6: idle node: ptz/stop still sends 0,0
+[PASS] T6: ... and it is 0,0 ([(0.0, 0.0)])
+[INFO] T6: zoom requests on an idle stop: [] (none expected: zoom already 0, duplicates are skipped)
+[PASS] T6: ptz/zoom 30 started a zoom
+[PASS] T6: stop while zooming: 0,0 sent
+[PASS] T6: stop while zooming: zoom 0 + autofocus off, on (got [('continuouszoommove', '0'), ('autofocus', 'off'), ('autofocus', 'on')])
+[PASS] T6: stop while tracking: 0,0 after 0.002 s
+
+--- T7: Sweep ignored while tracking, forwarded after TIMEOUT. ---
+[PASS] T7: tracking commands were sent
+[PASS] T7: sweep ignored while tracking
+[PASS] T7: sweep forwarded after >2.0 s without target as 25.0,-10.5
+[PASS] T7: watchdog stops a sweep 2.07 s after the last sweep
+
+--- T8: ptz/zoom: sent on change only. ---
+[PASS] T8: zoom 30 sent once even though published 3x: [('continuouszoommove', '30')]
+[PASS] T8: same speed again -> no request: []
+[PASS] T8: zoom -40 sent once: [('continuouszoommove', '-40')]
+[PASS] T8: same speed again -> no request: []
+[PASS] T8: zoom 0 -> stop + autofocus off, on: [('continuouszoommove', '0'), ('autofocus', 'off'), ('autofocus', 'on')]
+[PASS] T8: zoom 0 again -> no request: []
+
+--- T9: Camera errors: node survives and recovers. ---
+[PASS] T9: baseline: commands reach the mock
+[PASS] T9: node alive after HTTP failure mode "500"
+[PASS] T9: node kept trying to send in mode "500"
+[PASS] T9: node alive after HTTP failure mode "drop"
+[PASS] T9: node kept trying to send in mode "drop"
+[PASS] T9: node alive after HTTP failure mode "slow"
+[PASS] T9: node kept trying to send in mode "slow"
+[PASS] T9: failures were logged as warnings ("PTZ send failed")
+[PASS] T9: server recovered: 8 normal commands again
+[PASS] T9: node still alive at the end
+
+--- T10: Shutdown while moving: final 0,0. ---
+[PASS] T10: SIGINT: final 0,0 sent before exit (exit code 0)
+[INFO] T10: SIGTERM: final 0,0 sent before exit (exit code 1)
+
+78 passed, 0 failed, 7 info
+ubuntu@docker-desktop:/app/ws/src/code_example/code_example$

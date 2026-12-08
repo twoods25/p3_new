@@ -105,6 +105,7 @@ class ControllerNode(Node):
         if self.moving or why == 'gui stop': #gui stop always goes out the rest only if moving
             self.get_logger().info(f'sending stop command to camera: {why}')
             self.send(0, 0)
+            self.zoom(0)
 
     def send(self, pan, tilt):
         try :
