@@ -115,7 +115,7 @@ def make_app(node):
     def index():
         return send_from_directory(app.static_folder, 'index.html')
 
-    @app.route('/video.mjpg')
+    @app.route('/video.mjpg')   # MJPEG: an endless stream of separate JPEG images over one HTTP response
     def video():
         def frames():
             while True:
