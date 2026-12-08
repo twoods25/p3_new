@@ -1,0 +1,66 @@
+ubuntu@docker-desktop:/app/ws/src/code_example/code_example$ python3 recorder_test.py
+[PASS] node discovered (all 4 topics connected)
+[PASS] T2: frames before start -> no files created
+[PASS] T2: state stays False
+[PASS] T7: stop while idle -> state False
+[PASS] T7: stop while idle -> no files created
+[PASS] T7: node still alive
+[PASS] T5: state True right after start command
+[PASS] T5: heartbeat while recording: 5 msgs in 2.5 s, all True
+[PASS] T5: state False right after stop command
+[PASS] T5: heartbeat while idle: 8 msgs in 2.7 s, all False
+[INFO] T5: recording with 0 frames -> empty .json, no .mp4 (expected)
+[INFO] T1: achieved send rate 25.5 / 25.4 fps (target 25)
+[PASS] T1: exactly one recording created
+[PASS] T1: log has all 100 rows
+[PASS] T1: every json line is valid
+[PASS] T1: frame numbers run 1..100
+[PASS] T1: logged frame_stamps are the ones we sent
+[PASS] T1: frame_stamps increasing
+[PASS] T1: mp4 exists and is playable
+[PASS] T1: mp4 has 100 frames, log has 100
+[PASS] T1: mp4 size 1920x1080 = video size
+[INFO] T1: mp4 header says 50 fps (FPS constant) but frames came at 25 fps -> plays 4.0 s of footage in 2.0 s (expected)
+[PASS] T4: with tracks -> box is a CSV box (47 rows)
+[PASS] T4: with tracks -> det_id and det_stamp set
+[PASS] T4: without tracks -> box is null (47 rows)
+[PASS] T4: without tracks -> det_id still follows the (empty) messages
+[PASS] T4: target is [] in every row
+[PASS] T3: frames after stop -> old log not touched
+[PASS] T3: frames after stop -> no new files
+[PASS] T6: two start commands 1.2 s apart -> 2 recordings
+[PASS] T6 first: log has all 20 rows
+[PASS] T6 first: every json line is valid
+[PASS] T6 first: frame numbers run 1..20
+[PASS] T6 first: logged frame_stamps are the ones we sent
+[PASS] T6 first: frame_stamps increasing
+[PASS] T6 first: mp4 exists and is playable
+[PASS] T6 first: mp4 has 20 frames, log has 20
+[PASS] T6 second: log has all 20 rows
+[PASS] T6 second: every json line is valid
+[PASS] T6 second: frame numbers run 1..20
+[PASS] T6 second: logged frame_stamps are the ones we sent
+[PASS] T6 second: frame_stamps increasing
+[PASS] T6 second: mp4 exists and is playable
+[PASS] T6 second: mp4 has 20 frames, log has 20
+[PASS] T6: frame counter restarts at 1
+[INFO] T6b: two starts in the same second -> ONE file: the first recording was overwritten (known issue)
+[INFO] T8: achieved send rate 50.2 fps (target 50)
+[PASS] T8: exactly one recording created
+[PASS] T8: log has all 100 rows
+[PASS] T8: every json line is valid
+[PASS] T8: frame numbers run 1..100
+[PASS] T8: logged frame_stamps are the ones we sent
+[PASS] T8: frame_stamps increasing
+[PASS] T8: mp4 exists and is playable
+[PASS] T8: mp4 has 100 frames, log has 100
+[PASS] T9: node killed with SIGKILL while recording
+[PASS] T9: recording files exist after the kill
+[PASS] T9: log survived the kill (100 of 120 rows)
+[INFO] T9: 20 rows lost (log is flushed every 50 frames, up to 49 can be lost)
+[mov,mp4,m4a,3gp,3g2,mj2 @ 0x35b34400] moov atom not found
+[INFO] T9: mp4 is UNPLAYABLE after kill (1048620 bytes, writer never released) - expected
+[FAIL] T9: no recorder/state messages after the kill
+
+DONE: 53 PASS, 1 FAIL, 7 INFO (recordings left in /app/recordings, node log in /tmp/recorder_node.log)
+ubuntu@docker-desktop:/app/ws/src/code_example/code_example$

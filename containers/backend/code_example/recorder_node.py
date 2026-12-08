@@ -31,8 +31,8 @@ class RecorderNode(Node):
         self.tracks = {'det_id': 0, 'stamp': 0.0, 'tracks': []}
         self.target = []
         qos = QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
-        self.create_subscription(PtzFrame, 'camera/ptz_frame', self.on_image, qos)
-        self.create_subscription(String, 'detector/tracks', lambda m: setattr(self, 'tracks', json.loads(m.data)), 5)
+        self.create_subscription(PtzFrame, 'camera/ptz_frame_test', self.on_image, qos)
+        self.create_subscription(String, 'detector/tracks_test', lambda m: setattr(self, 'tracks', json.loads(m.data)), 5)
         self.create_subscription(Float64MultiArray, 'target_coordinates', lambda m: setattr(self, 'target', list(m.data)), 5)
         self.create_subscription(Bool, 'recorder/command', self.on_command, 5)
         self.state_pub = self.create_publisher(Bool, 'recorder/state', 5)
